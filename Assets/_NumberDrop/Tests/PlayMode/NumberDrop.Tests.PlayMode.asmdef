@@ -1,0 +1,26 @@
+{
+  "name": "NumberDrop.Tests.PlayMode",
+  "rootNamespace": "NumberDrop.Tests.PlayMode",
+  "references": [
+    "NumberDrop.Domain",
+    "NumberDrop.Application",
+    "NumberDrop.Config",
+    "NumberDrop.Infrastructure",
+    "NumberDrop.Presentation",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

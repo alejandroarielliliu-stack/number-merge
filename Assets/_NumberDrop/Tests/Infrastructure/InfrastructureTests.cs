@@ -1,0 +1,400 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using NUnit.Framework;
+using NumberDrop.Application;
+using NumberDrop.Config;
+using NumberDrop.Domain;
+using NumberDrop.Infrastructure;
+using UnityEngine;
+
+namespace NumberDrop.Tests.Infrastructure
+{
+    public sealed class InfrastructureTests
+    {
+        private string _root;
+        private UnityJsonSerializer _serializer;
+        private FixedClock _clock;
+        private FixedWeekProvider _week;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _root = Path.Combine(Path.GetTempPath(), "NumberDropTests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_root);
+            _serializer = new UnityJsonSerializer();
+            _clock = new FixedClock(new DateTime(2026, 7, 22, 12, 0, 0, DateTimeKind.Utc));
+            _week = new FixedWeekProvider("2026-W30");
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        }
+
+        [Test]
+        public void JsonWriteAndRead_RoundTripsCompleteState()
+        {
+            GameSession source = CreateSession();
+            GameSaveRepository repository = CreateRepository();
+
+            Assert.That(repository.Save(source), Is.True);
+            GameLoadResult loaded = repository.TryLoad();
+
+            Assert.That(loaded.Success, Is.True);
+            AssertStatesEqual(Capture(source), Capture(loaded.Session));
+        }
+
+        [Test]
+        public void AtomicWriter_ReplacesMainAndRetainsPreviousBackup()
+        {
+            JsonSaveStorage storage = CreateStorage();
+            storage.WriteAllTextAtomic("main.json", "first", "backup.json");
+            storage.WriteAllTextAtomic("main.json", "second", "backup.json");
+
+            Assert.That(storage.ReadAllText("main.json"), Is.EqualTo("second"));
+            Assert.That(storage.ReadAllText("backup.json"), Is.EqualTo("first"));
+            Assert.That(File.Exists(storage.GetFullPath("main.json.tmp")), Is.False);
+        }
+
+        [Test]
+        public void Repository_RecoversFromBackup()
+        {
+            GameSaveRepository repository = CreateRepository();
+            GameSession session = CreateSession();
+            Assert.That(repository.Save(session), Is.True);
+            SerializableGameState backupState = Capture(session);
+            TurnResult turn = session.Drop(0);
+            Assert.That(turn.Accepted, Is.True);
+            Assert.That(repository.Save(session), Is.True);
+            File.WriteAllText(Path.Combine(_root, GameSaveRepository.MainFileName), "corrupt");
+
+            GameLoadResult result = repository.TryLoad();
+
+            Assert.That(result.Success, Is.True);
+            Assert.That(result.Source, Is.EqualTo(GameLoadSource.BackupFile));
+            AssertStatesEqual(backupState, Capture(result.Session));
+        }
+
+        [Test]
+        public void Repository_CorruptMainIsPreservedAndNewGameIsRequested()
+        {
+            File.WriteAllText(Path.Combine(_root, GameSaveRepository.MainFileName), "corrupt evidence");
+            GameLoadResult result = CreateRepository().TryLoad();
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(Directory.GetFiles(_root, "*.corrupt.*.json").Length, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Repository_BothCorruptFilesDoNotThrow()
+        {
+            File.WriteAllText(Path.Combine(_root, GameSaveRepository.MainFileName), "bad main");
+            File.WriteAllText(Path.Combine(_root, GameSaveRepository.BackupFileName), "bad backup");
+
+            GameLoadResult result = CreateRepository().TryLoad();
+
+            Assert.That(result.Success, Is.False);
+            Assert.That(Directory.GetFiles(_root, "*.corrupt.*.json").Length, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Validator_RejectsUnknownVersion()
+        {
+            SaveFileEnvelope envelope;
+            string normalized;
+            string error;
+            bool valid = CreateValidator().TryValidate(
+                "{\"FormatVersion\":99}", out envelope, out normalized, out error);
+
+            Assert.That(valid, Is.False);
+            StringAssert.Contains("Unknown", error);
+        }
+
+        [Test]
+        public void Validator_MigratesSupportedVersionZero()
+        {
+            SerializableGameState state = Capture(CreateSession());
+            LegacyEnvelope legacy = new LegacyEnvelope
+            {
+                FormatVersion = 0,
+                WrittenAtUtc = _clock.UtcNow.ToString("O", CultureInfo.InvariantCulture),
+                GameState = state
+            };
+            SaveFileEnvelope envelope;
+            string normalized;
+            string error;
+
+            bool valid = CreateValidator().TryValidate(
+                _serializer.Serialize(legacy), out envelope, out normalized, out error);
+
+            Assert.That(valid, Is.True, error);
+            Assert.That(envelope.FormatVersion, Is.EqualTo(1));
+            Assert.That(normalized, Does.Contain("Checksum"));
+        }
+
+        [Test]
+        public void BigInteger_UsesInvariantDecimalWithoutLoss()
+        {
+            SerializableGameState state = Capture(CreateSession());
+            state.Playable.Score = "9007199254740993";
+            state.Records.GlobalScore = state.Playable.Score;
+            SaveFileEnvelope envelope = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            string json = _serializer.Serialize(envelope);
+            SaveFileEnvelope restored = _serializer.Deserialize<SaveFileEnvelope>(json);
+
+            Assert.That(restored.GameState.Playable.Score, Is.EqualTo("9007199254740993"));
+            Assert.That(BigInteger.Parse(restored.GameState.Playable.Score, CultureInfo.InvariantCulture),
+                Is.EqualTo(BigInteger.Parse("9007199254740993", CultureInfo.InvariantCulture)));
+        }
+
+        [Test]
+        public void ExtremelyLargeBigInteger_IsPreservedExactly()
+        {
+            string huge = "1" + new string('0', 500);
+            SerializableGameState state = Capture(CreateSession());
+            state.Playable.Score = huge;
+            state.Records.GlobalScore = huge;
+            SaveFileEnvelope original = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            SaveFileEnvelope restored = _serializer.Deserialize<SaveFileEnvelope>(_serializer.Serialize(original));
+
+            Assert.That(restored.GameState.Playable.Score, Is.EqualTo(huge));
+            Assert.That(restored.CalculateChecksum(_serializer), Is.EqualTo(original.Checksum));
+        }
+
+        [Test]
+        public void Repository_RestoresRngState()
+        {
+            GameSession session = CreateSession();
+            session.Drop(1);
+            GeneratorState expected = session.RandomState;
+            GameSaveRepository repository = CreateRepository();
+            repository.Save(session);
+
+            GeneratorState actual = repository.TryLoad().Session.RandomState;
+
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Repository_RestoresPendingUndo()
+        {
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(session.CanUndo, Is.True);
+            GameSaveRepository repository = CreateRepository();
+            repository.Save(session);
+
+            Assert.That(repository.TryLoad().Session.CanUndo, Is.True);
+        }
+
+        [Test]
+        public void Repository_RestoresGlobalRecord()
+        {
+            GameSession restored = RestoreWithRecords("123456789012345678901234567890", "123");
+            Assert.That(restored.Records.GlobalScore.ToString(CultureInfo.InvariantCulture),
+                Is.EqualTo("123456789012345678901234567890"));
+        }
+
+        [Test]
+        public void Repository_RestoresWeeklyRecordAndIsoWeek()
+        {
+            GameSession restored = RestoreWithRecords("1000", "777");
+            Assert.That(restored.Records.WeeklyScore, Is.EqualTo(new BigInteger(777)));
+            Assert.That(restored.Records.WeekId, Is.EqualTo("2026-W30"));
+        }
+
+        [Test]
+        public void FrameRateController_AppliesThirty()
+        {
+            RecordingFrameRateApplier applier = new RecordingFrameRateApplier();
+            FrameRateController controller = new FrameRateController(applier);
+            controller.Apply(30);
+            Assert.That(applier.LastValue, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void FrameRateController_AppliesSixtyAndReapplies()
+        {
+            RecordingFrameRateApplier applier = new RecordingFrameRateApplier();
+            FrameRateController controller = new FrameRateController(applier);
+            controller.Apply(60);
+            controller.Reapply();
+            Assert.That(applier.Values, Is.EqualTo(new[] { 60, 60 }));
+        }
+
+        [Test]
+        public void FrameRateController_RejectsInvalidValues()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                new FrameRateController(new RecordingFrameRateApplier()).Apply(120));
+        }
+
+        [Test]
+        public void SettingsRepository_PersistsDifficulty()
+        {
+            SettingsRepository repository = CreateSettingsRepository();
+            UserSettings settings = UserSettings.CreateDefault();
+            settings.DefaultDifficulty = GameDifficulty.Hard.ToString();
+            repository.Save(settings);
+
+            GameDifficulty difficulty;
+            Assert.That(repository.LoadOrDefault().TryGetDifficulty(out difficulty), Is.True);
+            Assert.That(difficulty, Is.EqualTo(GameDifficulty.Hard));
+        }
+
+        [Test]
+        public void FeedbackSettings_KeepShakeAndHapticsIndependent()
+        {
+            SettingsRepository repository = CreateSettingsRepository();
+            UserSettings settings = UserSettings.CreateDefault();
+            settings.Feedback.ScreenShake = false;
+            settings.Feedback.Haptics = true;
+            repository.Save(settings);
+
+            UserSettings restored = repository.LoadOrDefault();
+            Assert.That(restored.Feedback.ScreenShake, Is.False);
+            Assert.That(restored.Feedback.Haptics, Is.True);
+        }
+
+        [Test]
+        public void InvalidConfig_IsDetectedClearly()
+        {
+            BoardConfig config = ScriptableObject.CreateInstance<BoardConfig>();
+            try
+            {
+                config.ApplyDefaults();
+                config.SetDimensions(4, 8);
+                string[] errors;
+                Assert.That(config.TryValidate(out errors), Is.False);
+                Assert.That(errors.Any(value => value.Contains("5")), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void Validator_RejectsInvalidStateStructure()
+        {
+            SerializableGameState state = Capture(CreateSession());
+            state.Playable.RandomIncrement = "2";
+            SaveFileEnvelope invalid = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            SaveFileEnvelope ignored;
+            string normalized;
+            string error;
+
+            Assert.That(CreateValidator().TryValidate(
+                _serializer.Serialize(invalid), out ignored, out normalized, out error), Is.False);
+            StringAssert.Contains("PCG32", error);
+        }
+
+        [Test]
+        public void SettingsRepository_InvalidFileFallsBackToDefaultsAndPreservesEvidence()
+        {
+            File.WriteAllText(Path.Combine(_root, SettingsRepository.MainFileName), "broken settings");
+            UserSettings settings = CreateSettingsRepository().LoadOrDefault();
+            Assert.That(settings.TargetFrameRate, Is.EqualTo(60));
+            Assert.That(Directory.GetFiles(_root, "*.corrupt.*.json").Length, Is.EqualTo(1));
+        }
+
+        private GameSession RestoreWithRecords(string global, string weekly)
+        {
+            SerializableGameState state = Capture(CreateSession());
+            state.Records.GlobalScore = global;
+            state.Records.WeeklyScore = weekly;
+            state.Records.WeekId = _week.GetCurrentWeekId();
+            return new LoadGameCommand(_week).Execute(state);
+        }
+
+        private GameSession CreateSession()
+        {
+            return GameSession.CreateNew(
+                new GameRules(),
+                123456789UL,
+                GameSession.DefaultStream,
+                _week);
+        }
+
+        private static SerializableGameState Capture(GameSession session)
+        {
+            return new SaveGameCommand().Execute(session);
+        }
+
+        private JsonSaveStorage CreateStorage()
+        {
+            return new JsonSaveStorage(_root, new AtomicFileWriter());
+        }
+
+        private SaveFileValidator CreateValidator()
+        {
+            return new SaveFileValidator(_serializer, SaveMigrationRegistry.CreateDefault());
+        }
+
+        private GameSaveRepository CreateRepository()
+        {
+            JsonSaveStorage storage = CreateStorage();
+            Action<string> noLog = delegate { };
+            CorruptSaveHandler corrupt = new CorruptSaveHandler(storage, noLog);
+            return new GameSaveRepository(
+                storage,
+                _serializer,
+                CreateValidator(),
+                corrupt,
+                new LoadGameCommand(_week),
+                _clock,
+                noLog);
+        }
+
+        private SettingsRepository CreateSettingsRepository()
+        {
+            JsonSaveStorage storage = CreateStorage();
+            Action<string> noLog = delegate { };
+            return new SettingsRepository(
+                storage,
+                _serializer,
+                new CorruptSaveHandler(storage, noLog),
+                _clock,
+                noLog);
+        }
+
+        private static void AssertStatesEqual(SerializableGameState expected, SerializableGameState actual)
+        {
+            Assert.That(JsonUtility.ToJson(actual), Is.EqualTo(JsonUtility.ToJson(expected)));
+        }
+
+        [Serializable]
+        private sealed class LegacyEnvelope
+        {
+            public int FormatVersion;
+            public string WrittenAtUtc;
+            public SerializableGameState GameState;
+        }
+
+        private sealed class FixedClock : IUtcClock
+        {
+            public FixedClock(DateTime utcNow) { UtcNow = utcNow; }
+            public DateTime UtcNow { get; }
+        }
+
+        private sealed class FixedWeekProvider : IWeekProvider
+        {
+            private readonly string _weekId;
+            public FixedWeekProvider(string weekId) { _weekId = weekId; }
+            public string GetCurrentWeekId() { return _weekId; }
+        }
+
+        private sealed class RecordingFrameRateApplier : IFrameRateApplier
+        {
+            private readonly System.Collections.Generic.List<int> _values =
+                new System.Collections.Generic.List<int>();
+            public int LastValue { get { return _values.Count == 0 ? 0 : _values[_values.Count - 1]; } }
+            public int[] Values { get { return _values.ToArray(); } }
+            public void Apply(int targetFrameRate) { _values.Add(targetFrameRate); }
+        }
+    }
+}

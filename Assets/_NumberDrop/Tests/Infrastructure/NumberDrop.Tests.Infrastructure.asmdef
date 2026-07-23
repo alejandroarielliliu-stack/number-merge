@@ -1,0 +1,24 @@
+{
+  "name": "NumberDrop.Tests.Infrastructure",
+  "rootNamespace": "NumberDrop.Tests.Infrastructure",
+  "references": [
+    "NumberDrop.Domain",
+    "NumberDrop.Application",
+    "NumberDrop.Config",
+    "NumberDrop.Infrastructure"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

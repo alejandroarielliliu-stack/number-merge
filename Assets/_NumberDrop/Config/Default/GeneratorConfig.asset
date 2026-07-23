@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c1a51d7b08545914796cdca0dcc783f4, type: 3}
+  m_Name: GeneratorConfig
+  m_EditorClassIdentifier: NumberDrop.Config::NumberDrop.Config.GeneratorConfig
+  initialValues: 0200000004000000080000001000000020000000
+  normalWeights:
+  - 38
+  - 30
+  - 18
+  - 10
+  - 4
+  hardWeights:
+  - 25
+  - 27
+  - 23
+  - 17
+  - 8
+  startingMaximum: 32
+  firstUnlockThreshold: 128
+  initialGrowthFactor: 4
+  extendedWeightMultiplier: 0.5

@@ -1,0 +1,66 @@
+using System;
+
+namespace NumberDrop.Presentation
+{
+    public sealed class PresentationState
+    {
+        public bool IsAnimating { get; private set; }
+        public bool IsPaused { get; private set; }
+        public bool IsGameOver { get; private set; }
+        public bool IsRestartConfirmationOpen { get; private set; }
+        public bool IsSettingsOpen { get; private set; }
+
+        public bool HasBlockingOverlay
+        {
+            get { return IsPaused || IsGameOver || IsRestartConfirmationOpen || IsSettingsOpen; }
+        }
+
+        public bool CanAcceptBoardInput
+        {
+            get { return !IsAnimating && !HasBlockingOverlay; }
+        }
+
+        public void SetAnimating(bool value) { IsAnimating = value; }
+        public void SetPaused(bool value) { IsPaused = value; }
+        public void SetGameOver(bool value) { IsGameOver = value; }
+        public void SetRestartConfirmation(bool value) { IsRestartConfirmationOpen = value; }
+        public void SetSettings(bool value) { IsSettingsOpen = value; }
+
+        public void ResetForSession(bool gameOver)
+        {
+            IsAnimating = false;
+            IsPaused = false;
+            IsRestartConfirmationOpen = false;
+            IsSettingsOpen = false;
+            IsGameOver = gameOver;
+        }
+    }
+
+    public static class TileValueFormatter
+    {
+        private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Q" };
+
+        public static string Format(System.Numerics.BigInteger value)
+        {
+            if (value.Sign < 0) return "-" + Format(System.Numerics.BigInteger.Abs(value));
+            string digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (digits.Length <= 6) return digits;
+
+            int group = (digits.Length - 1) / 3;
+            if (group < Suffixes.Length)
+            {
+                int integerDigits = digits.Length - group * 3;
+                int decimalCount = Math.Min(2, digits.Length - integerDigits);
+                string fraction = decimalCount == 0 ? string.Empty : digits.Substring(integerDigits, decimalCount).TrimEnd('0');
+                return digits.Substring(0, integerDigits) +
+                       (fraction.Length == 0 ? string.Empty : "." + fraction) + Suffixes[group];
+            }
+
+            int significant = Math.Min(3, digits.Length);
+            string mantissaFraction = significant <= 1 ? string.Empty : digits.Substring(1, significant - 1).TrimEnd('0');
+            return digits.Substring(0, 1) +
+                   (mantissaFraction.Length == 0 ? string.Empty : "." + mantissaFraction) +
+                   "e" + (digits.Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+}

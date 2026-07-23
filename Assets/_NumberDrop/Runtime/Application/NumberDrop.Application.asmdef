@@ -1,0 +1,16 @@
+{
+  "name": "NumberDrop.Application",
+  "rootNamespace": "NumberDrop.Application",
+  "references": [
+    "NumberDrop.Domain"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}
