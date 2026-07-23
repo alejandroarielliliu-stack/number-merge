@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NumberDrop.Config;
 using NumberDrop.Domain;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace NumberDrop.Presentation
@@ -9,6 +10,8 @@ namespace NumberDrop.Presentation
     [DisallowMultipleComponent]
     public sealed class BoardView : MonoBehaviour
     {
+        private static readonly ProfilerMarker SynchronizeMarker =
+            new ProfilerMarker("NumberDrop.BoardSynchronization");
         [SerializeField] private RectTransform boardRect;
         [SerializeField] private RectTransform boardVisualRoot;
         [SerializeField] private RectTransform gridLayer;
@@ -102,6 +105,11 @@ namespace NumberDrop.Presentation
             return _layout.GetLocalPosition(position);
         }
 
+        public TileVisualStyle GetVisualStyle(TileValue value)
+        {
+            return catalog == null ? default(TileVisualStyle) : catalog.GetStyle(value);
+        }
+
         public int GetColumnAtScreenPoint(Vector2 screenPoint, Camera eventCamera)
         {
             Vector2 local;
@@ -171,30 +179,32 @@ namespace NumberDrop.Presentation
         public void Synchronize(BoardSnapshot snapshot)
         {
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
-            RefreshLayout(false);
-            _expected.Clear();
-            TileState[] states = snapshot.GetTiles();
-            for (int i = 0; i < states.Length; i++)
+            using (SynchronizeMarker.Auto())
             {
-                TileState state = states[i];
-                _expected.Add(state.Id);
-                TileView view;
-                if (!_tiles.TryGetValue(state.Id, out view))
+                RefreshLayout(false);
+                _expected.Clear();
+                TileState[] states = snapshot.GetTiles();
+                for (int i = 0; i < states.Length; i++)
                 {
-                    view = pool.Rent(staticTileLayer);
-                    view.name = "Tile_" + state.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    _tiles.Add(state.Id, view);
+                    TileState state = states[i];
+                    _expected.Add(state.Id);
+                    TileView view;
+                    if (!_tiles.TryGetValue(state.Id, out view))
+                    {
+                        view = pool.Rent(staticTileLayer);
+                        view.name = "Tile_" + state.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        _tiles.Add(state.Id, view);
+                    }
+                    view.Bind(state, catalog);
+                    view.ResetVisualState();
+                    SizeAndPlace(view, state.Position, staticTileLayer);
                 }
 
-                view.Bind(state, catalog);
-                view.ResetVisualState();
-                SizeAndPlace(view, state.Position, staticTileLayer);
+                _removeBuffer.Clear();
+                foreach (KeyValuePair<long, TileView> entry in _tiles)
+                    if (!_expected.Contains(entry.Key)) _removeBuffer.Add(entry.Key);
+                for (int i = 0; i < _removeBuffer.Count; i++) Release(_removeBuffer[i]);
             }
-
-            _removeBuffer.Clear();
-            foreach (KeyValuePair<long, TileView> entry in _tiles)
-                if (!_expected.Contains(entry.Key)) _removeBuffer.Add(entry.Key);
-            for (int i = 0; i < _removeBuffer.Count; i++) Release(_removeBuffer[i]);
         }
 
         private void LayoutGrid()

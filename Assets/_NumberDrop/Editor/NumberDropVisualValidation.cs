@@ -12,7 +12,7 @@ namespace NumberDrop.Editor
 {
     public static class NumberDropVisualValidation
     {
-        private const string OutputFolder = "Assets/_NumberDrop/Documentation/Screenshots/After";
+        private const string OutputFolder = "Assets/_NumberDrop/Documentation/Screenshots/RedesignV2/After";
         private static readonly Vector2Int[] Resolutions =
         {
             new Vector2Int(432, 960),
@@ -30,6 +30,7 @@ namespace NumberDrop.Editor
             Camera camera = FindSingle<Camera>(scene);
             BoardView board = FindSingle<BoardView>(scene);
             NextTileView nextTile = FindSingle<NextTileView>(scene);
+            DropPreviewView preview = FindSingle<DropPreviewView>(scene);
             PauseView pause = FindSingle<PauseView>(scene);
             RestartConfirmationView restart = FindSingle<RestartConfirmationView>(scene);
             SettingsView settings = FindSingle<SettingsView>(scene);
@@ -49,33 +50,42 @@ namespace NumberDrop.Editor
                 canvas.worldCamera = camera;
                 canvas.planeDistance = 1f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                PopulateSampleBoard(board);
                 nextTile.Show(new TileValue(8), new TileValue(4));
                 pause.Hide();
                 restart.Hide();
                 settings.Hide();
                 gameOver.Hide();
-                for (int i = 0; i < Resolutions.Length; i++)
-                {
-                    Vector2Int resolution = Resolutions[i];
-                    string name = resolution.x + "x" + resolution.y + "_Gameplay.png";
-                    Capture(canvas, camera, board, resolution, OutputFolder + "/" + name);
-                }
+                board.Synchronize(new BoardState());
+                CaptureState(canvas, camera, board, "Empty");
 
+                PopulateSampleBoard(board);
+                CaptureState(canvas, camera, board, "Populated");
+
+                preview.Show(board.Layout, new BoardPosition(4, 2), true, new TileValue(16));
+                CaptureState(canvas, camera, board, "ActiveSelection");
+                preview.Hide();
+
+                PopulateMergeBoard(board, false);
+                CaptureState(canvas, camera, board, "Fusion");
+
+                PopulateMergeBoard(board, true);
+                CaptureState(canvas, camera, board, "Cascade");
+
+                PopulateSampleBoard(board);
                 pause.Show();
-                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_PauseOverlay.png");
+                CaptureState(canvas, camera, board, "Pause");
                 pause.Hide();
 
-                restart.Show();
-                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_RestartOverlay.png");
-                restart.Hide();
-
                 settings.Show();
-                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_SettingsOverlay.png");
+                CaptureState(canvas, camera, board, "Settings");
                 settings.Hide();
 
+                restart.Show();
+                CaptureState(canvas, camera, board, "Restart");
+                restart.Hide();
+
                 gameOver.Show(System.Numerics.BigInteger.Parse("245760"));
-                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_GameOverOverlay.png");
+                CaptureState(canvas, camera, board, "GameOver");
                 gameOver.Hide();
             }
             finally
@@ -89,6 +99,16 @@ namespace NumberDrop.Editor
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log("Number Drop visual validation screenshots captured at five portrait resolutions, including all overlays.");
+        }
+
+        private static void CaptureState(Canvas canvas, Camera camera, BoardView board, string state)
+        {
+            for (int i = 0; i < Resolutions.Length; i++)
+            {
+                Vector2Int resolution = Resolutions[i];
+                string name = resolution.x + "x" + resolution.y + "_" + state + ".png";
+                Capture(canvas, camera, board, resolution, OutputFolder + "/" + name);
+            }
         }
 
         public static void CaptureScreenshotsBatch()
@@ -134,6 +154,19 @@ namespace NumberDrop.Editor
                     sample.PlaceTile(new TileState(id++, new TileValue(System.Numerics.BigInteger.One << exponent),
                         new BoardPosition(7 - offset, column)));
                 }
+            }
+            board.Synchronize(sample);
+        }
+
+        private static void PopulateMergeBoard(BoardView board, bool cascade)
+        {
+            BoardState sample = new BoardState();
+            long id = 100;
+            for (int column = 0; column < 5; column++)
+            {
+                sample.PlaceTile(new TileState(id++, new TileValue(8), new BoardPosition(7, column)));
+                if (cascade || column == 2)
+                    sample.PlaceTile(new TileState(id++, new TileValue(16), new BoardPosition(6, column)));
             }
             board.Synchronize(sample);
         }

@@ -43,8 +43,7 @@ namespace NumberDrop.Tests.PlayMode
             RectTransform animated = CreateRect("Animated", visual).GetComponent<RectTransform>(); Stretch(animated);
             RectTransform preview = CreateRect("Preview", visual).GetComponent<RectTransform>(); Stretch(preview);
             RectTransform effects = CreateRect("Effects", visual).GetComponent<RectTransform>(); Stretch(effects);
-            RectTransform[] cells = new RectTransform[40];
-            for (int i = 0; i < cells.Length; i++) cells[i] = CreateRect("Cell" + i, grid).GetComponent<RectTransform>();
+            RectTransform[] cells = new RectTransform[0];
             _board = boardObject.AddComponent<BoardView>();
             _board.Configure(visual, visual, grid, staticLayer, animated, preview, effects,
                 _pool, _catalog, _boardConfig, cells);
@@ -97,7 +96,7 @@ namespace NumberDrop.Tests.PlayMode
             Assert.IsTrue(_board.TryGetTile(11, out TileView view)); Assert.AreEqual(new BoardPosition(7, 4), view.Position);
         }
 
-        [Test] public void BoardView_ReportsFortyGridCells() { Assert.AreEqual(40, _board.GridCellCount); }
+        [Test] public void BoardView_V2HasNoVisibleGridCells() { Assert.AreEqual(0, _board.GridCellCount); }
 
         [Test]
         public void TileView_BindFormatsAndStylesValue()
@@ -238,6 +237,7 @@ namespace NumberDrop.Tests.PlayMode
         private static GameObject CreateTile(string name)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+            go.GetComponent<RectTransform>().sizeDelta = new Vector2(72f, 72f);
             GameObject labelObject = CreateRect("Label", go.transform); TMP_Text label = labelObject.AddComponent<TextMeshProUGUI>();
             TileView view = go.AddComponent<TileView>(); view.Configure(go.GetComponent<RectTransform>(), go.GetComponent<Image>(), label, go.GetComponent<CanvasGroup>());
             return go;

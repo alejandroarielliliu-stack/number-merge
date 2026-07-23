@@ -1,5 +1,6 @@
 using BigInteger = System.Numerics.BigInteger;
 using NUnit.Framework;
+using NumberDrop.Config;
 using NumberDrop.Domain;
 using NumberDrop.Presentation;
 using UnityEngine;
@@ -98,6 +99,61 @@ namespace NumberDrop.Tests.EditMode
             TurnAnimationSequence sequence = new TurnAnimationSequence(CreateResult(new[] { one, two }));
             Assert.AreEqual(TurnAnimationStepType.CascadePause, sequence[3].Type);
             Assert.AreEqual(1, sequence[3].WaveIndex);
+        }
+
+        [Test]
+        public void V2_BoardConfigRequiresSquareTiles()
+        {
+            BoardConfig config = ScriptableObject.CreateInstance<BoardConfig>();
+            try { config.ApplyDefaults(); Assert.AreEqual(config.TileVisualSize.x, config.TileVisualSize.y); }
+            finally { Object.DestroyImmediate(config); }
+        }
+
+        [Test]
+        public void V2_TileSpacingIsUniform()
+        {
+            BoardConfig config = ScriptableObject.CreateInstance<BoardConfig>();
+            try { config.ApplyDefaults(); Assert.AreEqual(config.TileSpacing.x, config.TileSpacing.y); }
+            finally { Object.DestroyImmediate(config); }
+        }
+
+        [Test] public void V2_CornerRadiusIsAtLeastTwelvePercent() { Assert.GreaterOrEqual(VisualTheme.TileCornerRadiusRatio, 0.12f); }
+        [Test] public void V2_CornerRadiusIsAtMostEighteenPercent() { Assert.LessOrEqual(VisualTheme.TileCornerRadiusRatio, 0.18f); }
+        [Test] public void V2_CornerRadiusIsTenOfSixtyFourPixels() { Assert.AreEqual(10f / 64f, VisualTheme.TileCornerRadiusRatio); }
+
+        [Test]
+        public void V2_StraightSideOccupiesMoreThanSixtyFourPercent()
+        {
+            float straight = (VisualTheme.TileSpriteSizePixels - 2f * VisualTheme.TileCornerRadiusPixels) /
+                             VisualTheme.TileSpriteSizePixels;
+            Assert.GreaterOrEqual(straight, 0.64f);
+        }
+
+        [Test] public void V2_LandingSquashStartsUniform() { Assert.AreEqual(Vector3.one, AnimationCoordinator.LandingSquashScale(0f)); }
+        [Test] public void V2_LandingSquashEndsUniform() { Assert.Less(Vector3.Distance(Vector3.one, AnimationCoordinator.LandingSquashScale(1f)), 0.0001f); }
+        [Test] public void V2_LandingSquashExpandsWidthModerately() { Assert.That(AnimationCoordinator.LandingSquashScale(0.5f).x, Is.InRange(1.01f, 1.05f)); }
+        [Test] public void V2_LandingSquashCompressesHeightModerately() { Assert.That(AnimationCoordinator.LandingSquashScale(0.5f).y, Is.InRange(0.90f, 0.99f)); }
+        [Test] public void V2_LandingSquashNeverChangesDepth() { Assert.AreEqual(1f, AnimationCoordinator.LandingSquashScale(0.5f).z); }
+
+        [TestCase(432f, 658f)]
+        [TestCase(720f, 1096f)]
+        [TestCase(1080f, 1644f)]
+        [TestCase(1440f, 2192f)]
+        public void V2_LayoutRemainsSquareAtPortraitWidths(float width, float height)
+        {
+            BoardLayout layout = new BoardLayout();
+            layout.Calculate(new Vector2(width * 0.92f, height), 8, 5,
+                new Vector4(8f, 8f, 8f, 8f), new Vector2(4f, 4f), 1f);
+            Assert.AreEqual(layout.CellSize.x, layout.CellSize.y, 0.001f);
+        }
+
+        [Test]
+        public void V2_BigIntegerFormattingDoesNotMutateValue()
+        {
+            BigInteger value = BigInteger.Parse("123456789012345678901234567890");
+            BigInteger before = value;
+            Assert.IsNotEmpty(TileValueFormatter.Format(value));
+            Assert.AreEqual(before, value);
         }
 
         private static BoardLayout CreateLayout()

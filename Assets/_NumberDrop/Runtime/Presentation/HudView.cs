@@ -1,6 +1,7 @@
 using System.Numerics;
 using NumberDrop.Application;
 using TMPro;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,6 +9,8 @@ namespace NumberDrop.Presentation
 {
     public sealed class HudView : MonoBehaviour
     {
+        private static readonly ProfilerMarker UpdateMarker =
+            new ProfilerMarker("NumberDrop.HudUpdate");
         [SerializeField] private TMP_Text scoreLabel;
         [SerializeField] private TMP_Text bestLabel;
         [SerializeField] private TMP_Text weeklyLabel;
@@ -20,12 +23,15 @@ namespace NumberDrop.Presentation
         public void Show(GameSession session)
         {
             if (session == null) return;
-            if (scoreLabel != null) scoreLabel.text = TileValueFormatter.Format(session.Score);
-            if (bestLabel != null) bestLabel.text = "BEST " + TileValueFormatter.Format(session.Records.GlobalScore);
-            if (weeklyLabel != null) weeklyLabel.text = "WEEK " + TileValueFormatter.Format(session.Records.WeeklyScore);
-            if (difficultyLabel != null) difficultyLabel.text = session.Rules.Difficulty.ToString().ToUpperInvariant();
-            if (undoLabel != null) undoLabel.text = "UNDO " + session.UndoUsesRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            if (undoButton != null) undoButton.interactable = session.CanUndo;
+            using (UpdateMarker.Auto())
+            {
+                if (scoreLabel != null) scoreLabel.text = TileValueFormatter.Format(session.Score);
+                if (bestLabel != null) bestLabel.text = "BEST " + TileValueFormatter.Format(session.Records.GlobalScore);
+                if (weeklyLabel != null) weeklyLabel.text = "WEEK " + TileValueFormatter.Format(session.Records.WeeklyScore);
+                if (difficultyLabel != null) difficultyLabel.text = session.Rules.Difficulty.ToString().ToUpperInvariant();
+                if (undoLabel != null) undoLabel.text = "UNDO ×" + session.UndoUsesRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (undoButton != null) undoButton.interactable = session.CanUndo;
+            }
         }
         public void AnimateScore(BigInteger from, BigInteger to, float duration)
         {

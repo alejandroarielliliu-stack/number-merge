@@ -35,7 +35,13 @@ namespace NumberDrop.Presentation
             if (catalog == null || catalog.Theme == null) errors.Add("TileVisualCatalog theme is missing.");
             if (touch == null) errors.Add("TouchInputController reference is missing.");
             if (keyboard == null) errors.Add("KeyboardInputController reference is missing.");
-            if (board != null && board.GridCellCount != 40) errors.Add("GridLayer must contain exactly 40 cells.");
+            if (board != null && board.GridCellCount != 0) errors.Add("V2 GridLayer must not contain visible cell images.");
+            if (pool != null && pool.Prefab != null)
+            {
+                if (!pool.Prefab.IsSquare) errors.Add("TileView prefab must have a square 1:1 silhouette.");
+                if (pool.Prefab.HasCircularMask) errors.Add("TileView prefab cannot use a Mask.");
+                if (pool.Prefab.UsesCustomMaterial) errors.Add("TileView prefab cannot create a custom material.");
+            }
             EventSystem[] systems = FindObjectsByType<EventSystem>(FindObjectsInactive.Include);
             if (systems.Length != 1) errors.Add("The scene must contain exactly one EventSystem.");
         }

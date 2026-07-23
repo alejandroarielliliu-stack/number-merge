@@ -10,9 +10,9 @@ namespace NumberDrop.Config
         [SerializeField] private int columns = GameRules.DefaultColumns;
         [SerializeField] private int rows = GameRules.DefaultRows;
         [SerializeField] private MergeMode mergeMode = MergeMode.Adjacent;
-        [SerializeField] private Vector2 tileVisualSize = new Vector2(66f, 56f);
-        [SerializeField] private Vector2 tileSpacing = new Vector2(5f, 5f);
-        [SerializeField] private Vector4 boardMargins = new Vector4(10f, 10f, 10f, 10f);
+        [SerializeField] private Vector2 tileVisualSize = new Vector2(72f, 72f);
+        [SerializeField] private Vector2 tileSpacing = new Vector2(4f, 4f);
+        [SerializeField] private Vector4 boardMargins = new Vector4(8f, 8f, 8f, 8f);
 
         public int Columns { get { return columns; } }
         public int Rows { get { return rows; } }
@@ -26,16 +26,16 @@ namespace NumberDrop.Config
             columns = GameRules.DefaultColumns;
             rows = GameRules.DefaultRows;
             mergeMode = MergeMode.Adjacent;
-            tileVisualSize = new Vector2(66f, 56f);
-            tileSpacing = new Vector2(5f, 5f);
-            boardMargins = new Vector4(10f, 10f, 10f, 10f);
+            tileVisualSize = new Vector2(72f, 72f);
+            tileSpacing = new Vector2(4f, 4f);
+            boardMargins = new Vector4(8f, 8f, 8f, 8f);
         }
 
         public void ApplyVisualDefaults()
         {
-            tileVisualSize = new Vector2(66f, 56f);
-            tileSpacing = new Vector2(5f, 5f);
-            boardMargins = new Vector4(10f, 10f, 10f, 10f);
+            tileVisualSize = new Vector2(72f, 72f);
+            tileSpacing = new Vector2(4f, 4f);
+            boardMargins = new Vector4(8f, 8f, 8f, 8f);
         }
 
         public void SetDimensions(int newColumns, int newRows)
@@ -64,6 +64,10 @@ namespace NumberDrop.Config
             if (tileVisualSize.x <= 0f || tileVisualSize.y <= 0f)
             {
                 errors.Add("Tile visual size must be positive.");
+            }
+            else if (!Mathf.Approximately(tileVisualSize.x, tileVisualSize.y))
+            {
+                errors.Add("Tile visual size must remain square (1:1).");
             }
 
             if (tileSpacing.x < 0f || tileSpacing.y < 0f)

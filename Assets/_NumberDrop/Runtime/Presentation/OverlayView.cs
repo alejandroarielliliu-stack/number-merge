@@ -1,10 +1,13 @@
 using System.Collections;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace NumberDrop.Presentation
 {
     public abstract class OverlayView : MonoBehaviour
     {
+        private static readonly ProfilerMarker TransitionMarker =
+            new ProfilerMarker("NumberDrop.OverlayTransition");
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private RectTransform panel;
         [SerializeField, Min(0f)] private float enterDuration = 0.16f;
@@ -19,15 +22,18 @@ namespace NumberDrop.Presentation
         }
         public virtual void Show()
         {
-            gameObject.SetActive(true);
-            if (canvasGroup != null) { canvasGroup.alpha = 1f; canvasGroup.blocksRaycasts = true; canvasGroup.interactable = true; }
-            if (_enterRoutine != null) StopCoroutine(_enterRoutine);
-            if (!UnityEngine.Application.isPlaying || panel == null || enterDuration <= 0f)
+            using (TransitionMarker.Auto())
             {
-                if (panel != null) panel.localScale = Vector3.one;
-                return;
+                gameObject.SetActive(true);
+                if (canvasGroup != null) { canvasGroup.alpha = 1f; canvasGroup.blocksRaycasts = true; canvasGroup.interactable = true; }
+                if (_enterRoutine != null) StopCoroutine(_enterRoutine);
+                if (!UnityEngine.Application.isPlaying || panel == null || enterDuration <= 0f)
+                {
+                    if (panel != null) panel.localScale = Vector3.one;
+                    return;
+                }
+                _enterRoutine = StartCoroutine(EnterRoutine());
             }
-            _enterRoutine = StartCoroutine(EnterRoutine());
         }
         public virtual void Hide()
         {

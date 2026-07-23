@@ -8,6 +8,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace NumberDrop.Tests.PlayMode
 {
@@ -171,6 +172,158 @@ namespace NumberDrop.Tests.PlayMode
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator V2_BoardContainsNoVisibleCellMatrix()
+        {
+            Assert.That(FindOne<BoardView>().GridCellCount, Is.EqualTo(0));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_TilePrefabIsSquare()
+        {
+            Assert.That(FindOne<TileViewPool>().Prefab.IsSquare, Is.True);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_TilePrefabUsesNoCircularMask()
+        {
+            Assert.That(FindOne<TileViewPool>().Prefab.HasCircularMask, Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_TilePrefabUsesSharedDefaultMaterial()
+        {
+            Assert.That(FindOne<TileViewPool>().Prefab.UsesCustomMaterial, Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_ActiveTileIsSquareAfterSelection()
+        {
+            BoardView board = FindOne<BoardView>();
+            DropPreviewView preview = FindOne<DropPreviewView>();
+            preview.Show(board.Layout, new NumberDrop.Domain.BoardPosition(7, 2), true,
+                GameBootstrapper.Instance.Context.Sessions.Session.Current);
+            Canvas.ForceUpdateCanvases();
+            Assert.That(preview.IsSquare, Is.True);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_NextTileIsSquare()
+        {
+            Canvas.ForceUpdateCanvases();
+            Assert.That(FindOne<NextTileView>().IsSquare, Is.True);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_AllTileConceptsShareTheSameSprite()
+        {
+            TileView prefab = FindOne<TileViewPool>().Prefab;
+            DropPreviewView preview = FindOne<DropPreviewView>();
+            NextTileView next = FindOne<NextTileView>();
+            Assert.That(preview.Fill.sprite, Is.SameAs(prefab.Fill.sprite));
+            Assert.That(next.Fill.sprite, Is.SameAs(prefab.Fill.sprite));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_TilePoolStillPrewarmsForty()
+        {
+            TileViewPool pool = FindOne<TileViewPool>();
+            pool.Initialize();
+            Assert.That(pool.TotalCount, Is.EqualTo(40));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_ParticlePoolIsBounded()
+        {
+            MergeFeedbackPool pool = FindOne<MergeFeedbackPool>();
+            Assert.That(pool.ParticleCapacity, Is.EqualTo(24));
+            Assert.That(pool.MaxParticlesPerWave, Is.LessThanOrEqualTo(16));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_FloatingTextPoolIsBounded()
+        {
+            Assert.That(FindOne<MergeFeedbackPool>().TextCapacity, Is.EqualTo(6));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_GameplayHintExistsExactlyOnce()
+        {
+            Assert.That(FindAll<GameplayHintView>().Length, Is.EqualTo(1));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_ColumnSelectionDoesNotMutateDomain()
+        {
+            int before = GameBootstrapper.Instance.Context.Sessions.Session.Board.Count;
+            FindOne<GamePresentationController>().MoveKeyboardSelection(1);
+            int after = GameBootstrapper.Instance.Context.Sessions.Session.Board.Count;
+            Assert.That(after, Is.EqualTo(before));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_OverlayStillBlocksInput()
+        {
+            PauseView pause = FindOne<PauseView>();
+            pause.Show();
+            CanvasGroup group = pause.GetComponent<CanvasGroup>();
+            Assert.That(group.blocksRaycasts, Is.True);
+            Assert.That(group.interactable, Is.True);
+            pause.Hide();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_UsesOnlyFourStaticColumnDividers()
+        {
+            Transform grid = FindNamedTransform("GridLayer");
+            int dividers = 0;
+            for (int i = 0; i < grid.childCount; i++)
+                if (grid.GetChild(i).name.StartsWith("ColumnDivider_", StringComparison.Ordinal)) dividers++;
+            Assert.That(dividers, Is.EqualTo(4));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_GameplayControlsLiveInCompactHeader()
+        {
+            Transform header = FindNamedTransform("HeaderRoot");
+            Assert.That(FindNamedTransform("UndoButton").parent, Is.SameAs(header));
+            Assert.That(FindNamedTransform("RestartButton").parent, Is.SameAs(header));
+            Assert.That(FindNamedTransform("PauseButton").parent, Is.SameAs(header));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_ActiveAndNextTilesAreIndependentObjects()
+        {
+            Assert.That(FindOne<DropPreviewView>().gameObject, Is.Not.SameAs(FindOne<NextTileView>().gameObject));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V2_BoardUsesExpectedUsefulWidth()
+        {
+            RectTransform board = FindOne<BoardView>().BoardRect;
+            RectTransform safeArea = FindOne<SafeAreaController>().GetComponent<RectTransform>();
+            Canvas.ForceUpdateCanvases();
+            float ratio = board.rect.width / safeArea.rect.width;
+            Assert.That(ratio, Is.InRange(0.88f, 0.93f));
+            yield return null;
+        }
+
         private static T FindOne<T>() where T : Component
         {
             T[] values = FindAll<T>();
@@ -181,6 +334,15 @@ namespace NumberDrop.Tests.PlayMode
         private static T[] FindAll<T>() where T : Component
         {
             return UnityEngine.Object.FindObjectsByType<T>(FindObjectsInactive.Include);
+        }
+
+        private static Transform FindNamedTransform(string name)
+        {
+            Transform[] values = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include);
+            for (int i = 0; i < values.Length; i++)
+                if (values[i].name == name) return values[i];
+            Assert.Fail("Expected transform named " + name + ".");
+            return null;
         }
     }
 }

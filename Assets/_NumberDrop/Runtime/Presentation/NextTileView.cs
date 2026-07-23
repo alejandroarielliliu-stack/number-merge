@@ -12,6 +12,16 @@ namespace NumberDrop.Presentation
         [SerializeField] private Image fill;
         [SerializeField] private TileVisualCatalog catalog;
         public string DisplayedValue { get { return valueLabel == null ? string.Empty : valueLabel.text; } }
+        public Image Fill { get { return fill; } }
+        public RectTransform TileRect { get { return fill == null ? null : fill.rectTransform; } }
+        public bool IsSquare
+        {
+            get
+            {
+                RectTransform rect = TileRect;
+                return rect != null && Mathf.Approximately(rect.rect.width, rect.rect.height);
+            }
+        }
         public void Configure(TMP_Text label, TMP_Text followingLabel, Image image, TileVisualCatalog visualCatalog)
         { valueLabel = label; followingValueLabel = followingLabel; fill = image; catalog = visualCatalog; }
         public void Show(TileValue value)

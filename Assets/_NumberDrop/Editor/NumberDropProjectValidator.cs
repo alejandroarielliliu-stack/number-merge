@@ -61,6 +61,19 @@ namespace NumberDrop.Editor
             TileView tile = prefab.GetComponent<TileView>();
             if (tile == null || tile.RectTransform == null || tile.Fill == null)
                 errors.Add("TileView prefab is incomplete.");
+            else
+            {
+                if (!tile.IsSquare) errors.Add("TileView prefab must be exactly square (1:1).");
+                if (tile.HasCircularMask) errors.Add("TileView prefab must not use a Mask.");
+                if (tile.UsesCustomMaterial) errors.Add("TileView prefab must use the shared default UI material.");
+                Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(NumberDropProjectSetup.TileSpritePath);
+                if (sprite == null || !Mathf.Approximately(sprite.rect.width, sprite.rect.height))
+                    errors.Add("Arcade block sprite must be square.");
+                TextureImporter importer = AssetImporter.GetAtPath(NumberDropProjectSetup.TileSpritePath) as TextureImporter;
+                if (importer == null ||
+                    importer.spriteBorder.x / Mathf.Max(1f, sprite == null ? 1f : sprite.rect.width) > 0.18f)
+                    errors.Add("Arcade block sprite corner radius exceeds 18%.");
+            }
         }
 
         private static void ValidateConfig(List<string> errors)
@@ -98,8 +111,8 @@ namespace NumberDrop.Editor
             if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.Portrait) errors.Add("Orientation is not Portrait.");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.alejandroli.numberdrop")
                 errors.Add("Android application identifier is incorrect.");
-            if (PlayerSettings.bundleVersion != "0.1.0" || PlayerSettings.Android.bundleVersionCode != 1)
-                errors.Add("Android version must be 0.1.0 (1).");
+            if (PlayerSettings.bundleVersion != "0.1.1" || PlayerSettings.Android.bundleVersionCode != 2)
+                errors.Add("Android version must be 0.1.1 (2).");
             if (PlayerSettings.Android.minSdkVersion != AndroidSdkVersions.AndroidApiLevel26)
                 errors.Add("Android minimum API must be 26.");
             if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)
@@ -167,6 +180,8 @@ namespace NumberDrop.Editor
                 RequireOne<GameOverView>(scene, errors);
                 RequireOne<SettingsView>(scene, errors);
                 RequireOne<PresentationValidator>(scene, errors);
+                RequireOne<MergeFeedbackPool>(scene, errors);
+                RequireOne<GameplayHintView>(scene, errors);
                 if (CountComponents<TileView>(scene) != 0)
                     errors.Add("Game scene must not contain authoritative loose TileView instances.");
                 CanvasScaler[] scalers = GetComponents<CanvasScaler>(scene);

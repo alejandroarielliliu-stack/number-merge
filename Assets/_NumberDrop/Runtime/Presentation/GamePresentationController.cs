@@ -15,6 +15,7 @@ namespace NumberDrop.Presentation
         [SerializeField] private DropPreviewView dropPreviewView;
         [SerializeField] private HudView hudView;
         [SerializeField] private FeedbackController feedbackController;
+        [SerializeField] private GameplayHintView gameplayHint;
         [Header("Input")]
         [SerializeField] private TouchInputController touchInput;
         [SerializeField] private KeyboardInputController keyboardInput;
@@ -65,6 +66,11 @@ namespace NumberDrop.Presentation
             settingsView = settings;
         }
 
+        public void ConfigureHint(GameplayHintView hint)
+        {
+            gameplayHint = hint;
+        }
+
         private IEnumerator Start()
         {
             HideAllOverlays();
@@ -88,6 +94,7 @@ namespace NumberDrop.Presentation
             _state.ResetForSession(context.Sessions.Session.IsGameOver);
             _selectedColumn = Mathf.Clamp(_selectedColumn, 0, context.Sessions.Session.Board.Columns - 1);
             RefreshStableViews();
+            if (gameplayHint != null) gameplayHint.ShowInitial();
             context.Sessions.SetInteractionEnabled(!_state.IsGameOver);
             if (_state.IsGameOver) ShowGameOver();
         }
@@ -98,6 +105,7 @@ namespace NumberDrop.Presentation
             _pointerConsumed = false;
             _pointerColumn = boardView.GetColumnAtScreenPoint(screenPoint, eventCamera);
             if (_pointerColumn < 0) return false;
+            if (gameplayHint != null) gameplayHint.NotifyInteraction();
             ShowDropPreview(_pointerColumn);
             return true;
         }
@@ -310,6 +318,7 @@ namespace NumberDrop.Presentation
             _state.SetAnimating(false);
             boardView.Synchronize(_context.Sessions.Session.Board);
             RefreshStableViews();
+            if (gameplayHint != null) gameplayHint.NotifyTurnCompleted();
             if (result.GameOver) ShowGameOver();
             else RestoreInteractionIfPossible();
         }
@@ -324,7 +333,7 @@ namespace NumberDrop.Presentation
 
         private void HandleWaveStarted(MergeWave wave)
         {
-            if (wave != null) feedbackController.OnMergeWave(wave.MergeCount);
+            if (wave != null) feedbackController.OnMergeWave(wave, boardView);
         }
 
         private void OnDestroy()
@@ -379,6 +388,7 @@ namespace NumberDrop.Presentation
             if (!IsReady) return;
             if (touchInput != null) touchInput.CancelPointer();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
+            if (feedbackController != null) feedbackController.CancelEffects();
             hudView.CancelScoreAnimation(_context.Sessions.Session.Score);
             _state.SetAnimating(false);
             boardView.Synchronize(_context.Sessions.Session.Board);

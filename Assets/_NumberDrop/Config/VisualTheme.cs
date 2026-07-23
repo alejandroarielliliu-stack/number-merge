@@ -15,6 +15,10 @@ namespace NumberDrop.Config
     [CreateAssetMenu(menuName = "Number Drop/Config/Visual Theme", fileName = "VisualTheme")]
     public sealed class VisualTheme : ValidatedConfigAsset
     {
+        public const int TileSpriteSizePixels = 64;
+        public const int TileCornerRadiusPixels = 10;
+        public static readonly float TileCornerRadiusRatio =
+            (float)TileCornerRadiusPixels / TileSpriteSizePixels;
         [SerializeField] private Color backgroundTop = new Color(0.035f, 0.039f, 0.055f, 1f);
         [SerializeField] private Color backgroundBottom = new Color(0.012f, 0.014f, 0.022f, 1f);
         [SerializeField] private Color surface = new Color(0.075f, 0.105f, 0.19f, 0.96f);
@@ -81,51 +85,51 @@ namespace NumberDrop.Config
 
         public void ApplyDefaults()
         {
-            backgroundTop = Hex("07152F");
-            backgroundBottom = Hex("030A1D");
-            surface = Hex("111C35", 0.96f);
-            surfaceElevated = Hex("182745");
-            surfaceOutline = Hex("536FA8", 0.42f);
-            boardFill = Hex("0E1830", 0.98f);
-            boardBorder = Hex("405784", 0.70f);
-            cellFill = Hex("344568", 0.30f);
-            accent = Hex("50D2F3");
-            accentSecondary = Hex("8C6DF5");
-            danger = Hex("F45768");
-            buttonFill = Hex("293958");
-            buttonPressed = Hex("3D5789");
-            buttonDisabled = Hex("20293B", 0.72f);
-            overlayShade = Hex("04081C", 0.88f);
-            primaryText = Hex("F5F8FF");
-            secondaryText = Hex("A9B7D3");
-            darkTileText = Hex("081326");
-            shadow = Hex("01040E", 0.58f);
+            backgroundTop = Hex("11131B");
+            backgroundBottom = Hex("07090E");
+            surface = Hex("111722", 0.84f);
+            surfaceElevated = Hex("171E2A", 0.98f);
+            surfaceOutline = Hex("4E5A70", 0.42f);
+            boardFill = Hex("0C0F15", 0.97f);
+            boardBorder = Hex("353C4B", 0.92f);
+            cellFill = Hex("8295B8", 0.08f);
+            accent = Hex("57B6EB");
+            accentSecondary = Hex("9961EB");
+            danger = Hex("EB4C69");
+            buttonFill = Hex("1C2636", 0.94f);
+            buttonPressed = Hex("344B68");
+            buttonDisabled = Hex("171D27", 0.64f);
+            overlayShade = Hex("03050A", 0.91f);
+            primaryText = Hex("F8FAFF");
+            secondaryText = Hex("AEB8CA");
+            darkTileText = Hex("11131B");
+            shadow = Hex("010207", 0.72f);
             borderWidth = 1.5f;
             spacingUnit = 8f;
             pressedScale = 0.96f;
             modalEnterDuration = 0.16f;
-            tileHighlightOpacity = 0.16f;
-            titleFontSize = 21f;
-            scoreFontSize = 42f;
-            tileFontSize = 26f;
-            labelFontSize = 12f;
-            buttonFontSize = 14f;
+            tileHighlightOpacity = 0.20f;
+            titleFontSize = 22f;
+            scoreFontSize = 38f;
+            tileFontSize = 28f;
+            labelFontSize = 13f;
+            buttonFontSize = 13f;
             tileColors = new[]
             {
-                Entry("2", Hex("4F5D95")),
-                Entry("4", Hex("596FC1")),
-                Entry("8", Hex("7659D8")),
-                Entry("16", Hex("A34FD1")),
-                Entry("32", Hex("D4488A")),
-                Entry("64", Hex("EF596E")),
-                Entry("128", Hex("F2784A")),
-                Entry("256", Hex("F5A338")),
-                Entry("512", Hex("F0CA43")),
-                Entry("1024", Hex("8BCB50")),
-                Entry("2048", Hex("3BBDA0")),
-                Entry("4096", Hex("35C8C1")),
-                Entry("8192", Hex("49D986")),
-                Entry("16384", Hex("52DBC9"))
+                Entry("2", Hex("EB5C80")),
+                Entry("4", Hex("995EEB")),
+                Entry("8", Hex("FFC10A")),
+                Entry("16", Hex("7ECE58")),
+                Entry("32", Hex("57B6EB")),
+                Entry("64", Hex("497DE8")),
+                Entry("128", Hex("E94C8D")),
+                Entry("256", Hex("F36F36")),
+                Entry("512", Hex("D64637")),
+                Entry("1024", Hex("744FD3")),
+                Entry("2048", Hex("FFCD39")),
+                Entry("4096", Hex("25B79D")),
+                Entry("8192", Hex("26C5D6")),
+                Entry("16384", Hex("61D97C"))
             };
         }
 
@@ -140,6 +144,8 @@ namespace NumberDrop.Config
             if (spacingUnit < 4f) errors.Add("Spacing unit must be at least 4 pixels.");
             if (pressedScale <= 0f || pressedScale > 1f) errors.Add("Pressed scale must be in the range (0, 1].");
             if (modalEnterDuration < 0f) errors.Add("Modal enter duration cannot be negative.");
+            if (TileCornerRadiusRatio < 0.12f || TileCornerRadiusRatio > 0.18f)
+                errors.Add("Tile corner radius ratio must stay between 12% and 18%.");
             if (titleFontSize <= 0f || scoreFontSize <= 0f || tileFontSize <= 0f ||
                 labelFontSize <= 0f || buttonFontSize <= 0f)
                 errors.Add("Typography sizes must be positive.");

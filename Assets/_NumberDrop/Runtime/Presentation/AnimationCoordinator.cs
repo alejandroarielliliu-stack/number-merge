@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NumberDrop.Config;
 using NumberDrop.Domain;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace NumberDrop.Presentation
@@ -59,6 +60,8 @@ namespace NumberDrop.Presentation
     [DisallowMultipleComponent]
     public sealed class AnimationCoordinator : MonoBehaviour
     {
+        private static readonly ProfilerMarker TileAnimationMarker =
+            new ProfilerMarker("NumberDrop.TileAnimation");
         [SerializeField] private BoardView boardView;
         [SerializeField] private AnimationConfig config;
         private Coroutine _routine;
@@ -79,7 +82,8 @@ namespace NumberDrop.Presentation
             ActiveSequence = new TurnAnimationSequence(result);
             _lastAuthoritative = result.After;
             _completion = completion;
-            _routine = StartCoroutine(PlayRoutine(result));
+            using (TileAnimationMarker.Auto())
+                _routine = StartCoroutine(PlayRoutine(result));
             return true;
         }
 
@@ -224,15 +228,25 @@ namespace NumberDrop.Presentation
                 if (views[i] != null) boardView.PlaceAt(views[i], movements[i].To);
         }
 
+        public static Vector3 LandingSquashScale(float normalizedTime)
+        {
+            float wave = Mathf.Sin(Mathf.Clamp01(normalizedTime) * Mathf.PI);
+            return new Vector3(1f + wave * 0.045f, 1f - wave * 0.09f, 1f);
+        }
+
         private static IEnumerator Pulse(RectTransform rect, float duration)
         {
-            if (duration <= 0f) yield break;
+            if (duration <= 0f)
+            {
+                rect.localScale = Vector3.one;
+                yield break;
+            }
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
-                rect.localScale = Vector3.one * (1f + Mathf.Sin(t * Mathf.PI) * 0.08f);
+                rect.localScale = LandingSquashScale(t);
                 yield return null;
             }
             rect.localScale = Vector3.one;

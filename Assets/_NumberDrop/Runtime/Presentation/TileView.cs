@@ -20,6 +20,16 @@ namespace NumberDrop.Presentation
         public BoardPosition Position { get; private set; }
         public RectTransform RectTransform { get { return rectTransform; } }
         public Image Fill { get { return fill; } }
+        public bool IsSquare
+        {
+            get
+            {
+                return rectTransform != null &&
+                    Mathf.Approximately(rectTransform.rect.width, rectTransform.rect.height);
+            }
+        }
+        public bool HasCircularMask { get { return GetComponent<Mask>() != null; } }
+        public bool UsesCustomMaterial { get { return fill != null && fill.material != null && fill.material != fill.defaultMaterial; } }
 
         public void Configure(RectTransform rect, Image image, TMP_Text label, CanvasGroup group)
         {
