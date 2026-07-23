@@ -12,35 +12,62 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b118e8d6b0b354e48865ac042607b14a, type: 3}
   m_Name: VisualTheme
   m_EditorClassIdentifier: NumberDrop.Config::NumberDrop.Config.VisualTheme
-  backgroundTop: {r: 0.035, g: 0.039, b: 0.055, a: 1}
-  backgroundBottom: {r: 0.012, g: 0.014, b: 0.022, a: 1}
-  boardFill: {r: 0.1, g: 0.12, b: 0.17, a: 1}
-  boardBorder: {r: 0.22, g: 0.24, b: 0.32, a: 1}
-  primaryText: {r: 1, g: 1, b: 1, a: 1}
-  secondaryText: {r: 0.68, g: 0.7, b: 0.78, a: 1}
-  shadow: {r: 0, g: 0, b: 0, a: 0.55}
-  borderWidth: 2
-  primaryFont: {fileID: 0}
+  backgroundTop: {r: 0.02745098, g: 0.08235294, b: 0.18431373, a: 1}
+  backgroundBottom: {r: 0.011764706, g: 0.039215688, b: 0.11372549, a: 1}
+  surface: {r: 0.06666667, g: 0.10980392, b: 0.20784314, a: 0.96}
+  surfaceElevated: {r: 0.09411765, g: 0.15294118, b: 0.27058825, a: 1}
+  surfaceOutline: {r: 0.3254902, g: 0.43529412, b: 0.65882355, a: 0.42}
+  boardFill: {r: 0.05490196, g: 0.09411765, b: 0.1882353, a: 0.98}
+  boardBorder: {r: 0.2509804, g: 0.34117648, b: 0.5176471, a: 0.7}
+  cellFill: {r: 0.20392157, g: 0.27058825, b: 0.40784314, a: 0.3}
+  accent: {r: 0.3137255, g: 0.8235294, b: 0.9529412, a: 1}
+  accentSecondary: {r: 0.54901963, g: 0.42745098, b: 0.9607843, a: 1}
+  danger: {r: 0.95686275, g: 0.34117648, b: 0.40784314, a: 1}
+  buttonFill: {r: 0.16078432, g: 0.22352941, b: 0.34509805, a: 1}
+  buttonPressed: {r: 0.23921569, g: 0.34117648, b: 0.5372549, a: 1}
+  buttonDisabled: {r: 0.1254902, g: 0.16078432, b: 0.23137255, a: 0.72}
+  overlayShade: {r: 0.015686275, g: 0.03137255, b: 0.10980392, a: 0.88}
+  primaryText: {r: 0.9607843, g: 0.972549, b: 1, a: 1}
+  secondaryText: {r: 0.6627451, g: 0.7176471, b: 0.827451, a: 1}
+  darkTileText: {r: 0.03137255, g: 0.07450981, b: 0.14901961, a: 1}
+  shadow: {r: 0.003921569, g: 0.015686275, b: 0.05490196, a: 0.58}
+  borderWidth: 1.5
+  spacingUnit: 8
+  pressedScale: 0.96
+  modalEnterDuration: 0.16
+  tileHighlightOpacity: 0.16
+  titleFontSize: 21
+  scoreFontSize: 42
+  tileFontSize: 26
+  labelFontSize: 12
+  buttonFontSize: 14
+  primaryFont: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   tileColors:
   - Value: 2
-    Color: {r: 0.34, g: 0.31, b: 0.52, a: 1}
+    Color: {r: 0.30980393, g: 0.3647059, b: 0.58431375, a: 1}
   - Value: 4
-    Color: {r: 0.38, g: 0.34, b: 0.68, a: 1}
+    Color: {r: 0.34901962, g: 0.43529412, b: 0.75686276, a: 1}
   - Value: 8
-    Color: {r: 0.47, g: 0.3, b: 0.76, a: 1}
+    Color: {r: 0.4627451, g: 0.34901962, b: 0.84705883, a: 1}
   - Value: 16
-    Color: {r: 0.62, g: 0.28, b: 0.69, a: 1}
+    Color: {r: 0.6392157, g: 0.30980393, b: 0.81960785, a: 1}
   - Value: 32
-    Color: {r: 0.76, g: 0.27, b: 0.52, a: 1}
+    Color: {r: 0.83137256, g: 0.28235295, b: 0.5411765, a: 1}
   - Value: 64
-    Color: {r: 0.87, g: 0.32, b: 0.39, a: 1}
+    Color: {r: 0.9372549, g: 0.34901962, b: 0.43137255, a: 1}
   - Value: 128
-    Color: {r: 0.91, g: 0.46, b: 0.29, a: 1}
+    Color: {r: 0.9490196, g: 0.47058824, b: 0.2901961, a: 1}
   - Value: 256
-    Color: {r: 0.91, g: 0.61, b: 0.24, a: 1}
+    Color: {r: 0.9607843, g: 0.6392157, b: 0.21960784, a: 1}
   - Value: 512
-    Color: {r: 0.78, g: 0.72, b: 0.22, a: 1}
+    Color: {r: 0.9411765, g: 0.7921569, b: 0.2627451, a: 1}
   - Value: 1024
-    Color: {r: 0.48, g: 0.72, b: 0.3, a: 1}
+    Color: {r: 0.54509807, g: 0.79607844, b: 0.3137255, a: 1}
   - Value: 2048
-    Color: {r: 0.23, g: 0.68, b: 0.55, a: 1}
+    Color: {r: 0.23137255, g: 0.7411765, b: 0.627451, a: 1}
+  - Value: 4096
+    Color: {r: 0.20784314, g: 0.78431374, b: 0.75686276, a: 1}
+  - Value: 8192
+    Color: {r: 0.28627452, g: 0.8509804, b: 0.5254902, a: 1}
+  - Value: 16384
+    Color: {r: 0.32156864, g: 0.85882354, b: 0.7882353, a: 1}

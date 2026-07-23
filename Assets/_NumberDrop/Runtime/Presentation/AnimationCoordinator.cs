@@ -142,12 +142,14 @@ namespace NumberDrop.Presentation
             List<TileView> absorbedViews = new List<TileView>();
             List<Vector2> absorbedStarts = new List<Vector2>();
             List<Vector2> absorbedEnds = new List<Vector2>();
+            List<TileView> survivors = new List<TileView>();
             for (int i = 0; i < merges.Length; i++)
             {
                 TileMerge merge = merges[i];
                 TileView survivor;
                 if (!boardView.TryGetTile(merge.SurvivorBefore.Id, out survivor)) continue;
                 boardView.MoveToAnimatedLayer(survivor);
+                if (!survivors.Contains(survivor)) survivors.Add(survivor);
                 TileState[] absorbed = merge.GetAbsorbedTiles();
                 for (int j = 0; j < absorbed.Length; j++)
                 {
@@ -187,6 +189,7 @@ namespace NumberDrop.Presentation
                 boardView.SetTileValueAndPosition(merge.SurvivorAfter.Id, merge.SurvivorAfter);
                 survivor.RectTransform.localScale = Vector3.one;
             }
+            yield return Pulse(survivors, LandingDuration * 1.45f);
         }
 
         private IEnumerator AnimateGravity(TileMovement[] movements)
@@ -233,6 +236,34 @@ namespace NumberDrop.Presentation
                 yield return null;
             }
             rect.localScale = Vector3.one;
+        }
+
+        private static IEnumerator Pulse(IList<TileView> views, float duration)
+        {
+            if (views == null || views.Count == 0 || duration <= 0f) yield break;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float wave = Mathf.Sin(t * Mathf.PI);
+                float scale = 1f + wave * 0.12f;
+                for (int i = 0; i < views.Count; i++)
+                {
+                    TileView view = views[i];
+                    if (view == null) continue;
+                    view.RectTransform.localScale = Vector3.one * scale;
+                    view.SetHighlightStrength(1f + wave * 2.4f);
+                }
+                yield return null;
+            }
+            for (int i = 0; i < views.Count; i++)
+            {
+                TileView view = views[i];
+                if (view == null) continue;
+                view.RectTransform.localScale = Vector3.one;
+                view.SetHighlightStrength(1f);
+            }
         }
 
         private static IEnumerator AnimatePositionAndScale(

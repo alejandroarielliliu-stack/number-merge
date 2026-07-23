@@ -9,14 +9,16 @@ namespace NumberDrop.Presentation
 {
     public readonly struct TileVisualStyle
     {
-        public TileVisualStyle(Color fill, Color text)
+        public TileVisualStyle(Color fill, Color text, Color highlight)
         {
             Fill = fill;
             Text = text;
+            Highlight = highlight;
         }
 
         public Color Fill { get; }
         public Color Text { get; }
+        public Color Highlight { get; }
     }
 
     [DisallowMultipleComponent]
@@ -40,8 +42,11 @@ namespace NumberDrop.Presentation
             string key = value.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Color fill;
             if (!_colors.TryGetValue(key, out fill)) fill = CreateFallback(value.Number);
-            Color text = theme == null ? Color.white : theme.PrimaryText;
-            return new TileVisualStyle(fill, text);
+            Color text = theme == null || RelativeLuminance(fill) < 0.53f ?
+                (theme == null ? Color.white : theme.PrimaryText) : theme.DarkTileText;
+            Color highlight = Color.white;
+            highlight.a = theme == null ? 0.14f : theme.TileHighlightOpacity;
+            return new TileVisualStyle(fill, text, highlight);
         }
 
         private void EnsureBuilt()
@@ -68,8 +73,14 @@ namespace NumberDrop.Presentation
                 exponent++;
             }
 
-            float hue = Mathf.Repeat(0.58f + exponent * 0.0618f, 1f);
-            return Color.HSVToRGB(hue, 0.62f, 0.88f);
+            float hue = Mathf.Repeat(0.56f + exponent * 0.0618f, 1f);
+            return Color.HSVToRGB(hue, 0.58f, 0.86f);
+        }
+
+        private static float RelativeLuminance(Color color)
+        {
+            Color linear = color.linear;
+            return linear.r * 0.2126f + linear.g * 0.7152f + linear.b * 0.0722f;
         }
     }
 }

@@ -12,7 +12,7 @@ namespace NumberDrop.Editor
 {
     public static class NumberDropVisualValidation
     {
-        private const string OutputFolder = "Assets/_NumberDrop/Documentation/Screenshots";
+        private const string OutputFolder = "Assets/_NumberDrop/Documentation/Screenshots/After";
         private static readonly Vector2Int[] Resolutions =
         {
             new Vector2Int(432, 960),
@@ -29,8 +29,13 @@ namespace NumberDrop.Editor
             Canvas canvas = FindSingle<Canvas>(scene);
             Camera camera = FindSingle<Camera>(scene);
             BoardView board = FindSingle<BoardView>(scene);
+            NextTileView nextTile = FindSingle<NextTileView>(scene);
             PauseView pause = FindSingle<PauseView>(scene);
-            if (canvas == null || camera == null || board == null || pause == null)
+            RestartConfirmationView restart = FindSingle<RestartConfirmationView>(scene);
+            SettingsView settings = FindSingle<SettingsView>(scene);
+            GameOverView gameOver = FindSingle<GameOverView>(scene);
+            if (canvas == null || camera == null || board == null || nextTile == null || pause == null || restart == null ||
+                settings == null || gameOver == null)
                 throw new InvalidOperationException("The generated Game scene is incomplete; run Build or Repair Project first.");
 
             Directory.CreateDirectory(Path.GetFullPath(OutputFolder));
@@ -45,6 +50,11 @@ namespace NumberDrop.Editor
                 canvas.planeDistance = 1f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 PopulateSampleBoard(board);
+                nextTile.Show(new TileValue(8), new TileValue(4));
+                pause.Hide();
+                restart.Hide();
+                settings.Hide();
+                gameOver.Hide();
                 for (int i = 0; i < Resolutions.Length; i++)
                 {
                     Vector2Int resolution = Resolutions[i];
@@ -55,6 +65,18 @@ namespace NumberDrop.Editor
                 pause.Show();
                 Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_PauseOverlay.png");
                 pause.Hide();
+
+                restart.Show();
+                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_RestartOverlay.png");
+                restart.Hide();
+
+                settings.Show();
+                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_SettingsOverlay.png");
+                settings.Hide();
+
+                gameOver.Show(System.Numerics.BigInteger.Parse("245760"));
+                Capture(canvas, camera, board, new Vector2Int(1080, 2340), OutputFolder + "/1080x2340_GameOverOverlay.png");
+                gameOver.Hide();
             }
             finally
             {
@@ -65,8 +87,8 @@ namespace NumberDrop.Editor
                 RenderTexture.active = null;
             }
 
-            AssetDatabase.Refresh();
-            Debug.Log("Number Drop visual validation screenshots captured at five portrait resolutions.");
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            Debug.Log("Number Drop visual validation screenshots captured at five portrait resolutions, including all overlays.");
         }
 
         public static void CaptureScreenshotsBatch()

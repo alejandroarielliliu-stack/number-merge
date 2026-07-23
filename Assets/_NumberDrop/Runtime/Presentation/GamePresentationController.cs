@@ -149,6 +149,7 @@ namespace NumberDrop.Presentation
             if (!_context.Sessions.TryDrop(column, out result))
             {
                 ShowDropPreview(column);
+                dropPreviewView.PlayInvalidFeedback();
                 return false;
             }
 

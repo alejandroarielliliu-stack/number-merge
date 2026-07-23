@@ -12,6 +12,8 @@ namespace NumberDrop.Presentation
         [SerializeField] private Image fill;
         [SerializeField] private TMP_Text valueLabel;
         [SerializeField] private CanvasGroup canvasGroup;
+        [SerializeField] private Image highlight;
+        private float _highlightAlpha;
 
         public long TileId { get; private set; }
         public TileValue Value { get; private set; }
@@ -25,6 +27,12 @@ namespace NumberDrop.Presentation
             fill = image;
             valueLabel = label;
             canvasGroup = group;
+        }
+
+        public void Configure(RectTransform rect, Image image, TMP_Text label, CanvasGroup group, Image highlightImage)
+        {
+            Configure(rect, image, label, group);
+            highlight = highlightImage;
         }
 
         public void Bind(TileState tile, TileVisualCatalog catalog)
@@ -43,6 +51,11 @@ namespace NumberDrop.Presentation
                 TileVisualStyle style = catalog.GetStyle(value);
                 if (fill != null) fill.color = style.Fill;
                 if (valueLabel != null) valueLabel.color = style.Text;
+                if (highlight != null)
+                {
+                    highlight.color = style.Highlight;
+                    _highlightAlpha = style.Highlight.a;
+                }
             }
         }
 
@@ -52,6 +65,15 @@ namespace NumberDrop.Presentation
         {
             if (rectTransform != null) rectTransform.localScale = Vector3.one;
             if (canvasGroup != null) canvasGroup.alpha = 1f;
+            SetHighlightStrength(1f);
+        }
+
+        public void SetHighlightStrength(float multiplier)
+        {
+            if (highlight == null) return;
+            Color color = highlight.color;
+            color.a = _highlightAlpha * Mathf.Max(0f, multiplier);
+            highlight.color = color;
         }
 
         public void ClearForPool()

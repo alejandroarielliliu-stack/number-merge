@@ -17,7 +17,10 @@ namespace NumberDrop.Presentation
         public void Show(TileValue value)
         {
             if (valueLabel != null) valueLabel.text = TileValueFormatter.Format(value.Number);
-            if (fill != null && catalog != null) fill.color = catalog.GetStyle(value).Fill;
+            if (catalog == null) return;
+            TileVisualStyle style = catalog.GetStyle(value);
+            if (fill != null) fill.color = style.Fill;
+            if (valueLabel != null) valueLabel.color = style.Text;
         }
         public void Show(TileValue current, TileValue next)
         {
