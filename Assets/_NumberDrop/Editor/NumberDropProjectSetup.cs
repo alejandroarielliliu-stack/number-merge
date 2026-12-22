@@ -896,15 +896,15 @@ namespace NumberDrop.Editor
             GameObject gameRoot = EnsureChild(safeArea, "GameRoot", true, report);
             StretchToParent(gameRoot.GetComponent<RectTransform>());
             GameObject headerRoot = EnsureChild(gameRoot, "HeaderRoot", true, report);
-            SetAnchors(headerRoot, new Vector2(0.04f, 0.742f), new Vector2(0.96f, 0.948f), Vector2.zero, Vector2.zero);
+            SetAnchors(headerRoot, new Vector2(0.04f, 0.785f), new Vector2(0.96f, 0.958f), Vector2.zero, Vector2.zero);
             GameObject nextRoot = EnsureChild(gameRoot, "NextTileRoot", true, report);
-            SetAnchors(nextRoot, new Vector2(0.785f, 0.742f), new Vector2(0.935f, 0.822f), Vector2.zero, Vector2.zero);
+            SetAnchors(nextRoot, new Vector2(0.790f, 0.805f), new Vector2(0.914f, 0.867f), Vector2.zero, Vector2.zero);
             GameObject stagingRoot = EnsureChild(gameRoot, "DropStagingArea", true, report);
-            SetAnchors(stagingRoot, new Vector2(0.055f, 0.640f), new Vector2(0.945f, 0.736f), Vector2.zero, Vector2.zero);
+            SetAnchors(stagingRoot, new Vector2(0.055f, 0.637f), new Vector2(0.945f, 0.715f), Vector2.zero, Vector2.zero);
             GameObject boardRoot = EnsureChild(gameRoot, "BoardRoot", true, report);
-            SetAnchors(boardRoot, new Vector2(0.055f, 0.148f), new Vector2(0.945f, 0.638f), Vector2.zero, Vector2.zero);
+            SetAnchors(boardRoot, new Vector2(0.055f, 0.156f), new Vector2(0.945f, 0.636f), Vector2.zero, Vector2.zero);
             GameObject controlsRoot = EnsureChild(gameRoot, "ControlsRoot", true, report);
-            SetAnchors(controlsRoot, new Vector2(0.14f, 0.055f), new Vector2(0.86f, 0.115f), Vector2.zero, Vector2.zero);
+            SetAnchors(controlsRoot, new Vector2(0.14f, 0.060f), new Vector2(0.86f, 0.120f), Vector2.zero, Vector2.zero);
             GameObject overlayRoot = EnsureChild(safeArea, "OverlayRoot", true, report);
             StretchToParent(overlayRoot.GetComponent<RectTransform>());
             overlayRoot.transform.SetAsLastSibling();
@@ -1005,7 +1005,7 @@ namespace NumberDrop.Editor
             }
 
             GameObject scorePanel = EnsureChild(root, "ScorePanel", true, null);
-            SetAnchors(scorePanel, new Vector2(0.195f, 0.57f), new Vector2(0.485f, 0.93f), Vector2.zero, Vector2.zero);
+            SetAnchors(scorePanel, new Vector2(0.175f, 0.625f), new Vector2(0.482f, 0.940f), Vector2.zero, Vector2.zero);
             Image scoreSurface = EnsureSingleComponent<Image>(scorePanel, null);
             scoreSurface.sprite = rounded;
             scoreSurface.type = Image.Type.Sliced;
@@ -1013,16 +1013,16 @@ namespace NumberDrop.Editor
             scoreSurface.raycastTarget = false;
             Shadow oldScoreShadow = scorePanel.GetComponent<Shadow>();
             if (oldScoreShadow != null) UnityEngine.Object.DestroyImmediate(oldScoreShadow);
-            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", 24f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.54f), theme.PrimaryText);
+            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", 22f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.56f), theme.PrimaryText);
             score.fontStyle = FontStyles.Bold;
             score.characterSpacing = 0.5f;
             RemoveDirectChild(scorePanel, "ScoreTitle", null);
             RemoveDirectChild(root, "DifficultyLabel", null);
-            TMP_Text difficulty = CreatePositionedText(scorePanel, "DifficultyLabel", "MODO NORMAL", 11.5f,
-                TextAlignmentOptions.Center, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.92f), theme.PrimaryText);
+            TMP_Text difficulty = CreatePositionedText(scorePanel, "DifficultyLabel", "MODO NORMAL", 10.5f,
+                TextAlignmentOptions.Center, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.93f), theme.PrimaryText);
             difficulty.fontStyle = FontStyles.Bold;
-            difficulty.characterSpacing = 0.6f;
+            difficulty.characterSpacing = 0.5f;
 
             GameObject bestPanel = EnsureChild(root, "BestScorePanel", true, null);
             SetAnchors(bestPanel, new Vector2(0.39f, 0.31f), new Vector2(0.61f, 0.45f), Vector2.zero, Vector2.zero);
@@ -1033,7 +1033,7 @@ namespace NumberDrop.Editor
                 Vector2.zero, Vector2.one, Color.clear);
 
             GameObject weeklyPanel = EnsureChild(root, "WeeklyScorePanel", true, null);
-            SetAnchors(weeklyPanel, new Vector2(0.515f, 0.57f), new Vector2(0.805f, 0.93f), Vector2.zero, Vector2.zero);
+            SetAnchors(weeklyPanel, new Vector2(0.518f, 0.625f), new Vector2(0.825f, 0.940f), Vector2.zero, Vector2.zero);
             Image weeklySurface = EnsureSingleComponent<Image>(weeklyPanel, null);
             weeklySurface.sprite = rounded;
             weeklySurface.type = Image.Type.Sliced;
@@ -1043,11 +1043,11 @@ namespace NumberDrop.Editor
             Shadow oldWeeklyShadow = weeklyPanel.GetComponent<Shadow>();
             if (oldWeeklyShadow != null) UnityEngine.Object.DestroyImmediate(oldWeeklyShadow);
             GameObject crownObject = EnsureChild(weeklyPanel, "CrownWatermark", true, null);
-            SetAnchors(crownObject, new Vector2(0.28f, 0.20f), new Vector2(0.72f, 0.84f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownObject, new Vector2(0.28f, 0.28f), new Vector2(0.72f, 0.92f), Vector2.zero, Vector2.zero);
             Image crownImage = EnsureSingleComponent<Image>(crownObject, null);
             crownImage.sprite = _iconCrownSprite;
             crownImage.preserveAspect = true;
-            crownImage.color = new Color(1f, 1f, 1f, 0.014f);
+            crownImage.color = new Color(1f, 1f, 1f, 0.0022f);
             crownImage.raycastTarget = false;
             crownObject.transform.SetAsFirstSibling();
 
@@ -1056,12 +1056,12 @@ namespace NumberDrop.Editor
             GameObject tickerRoot = EnsureChild(weeklyPanel, "TickerContent", true, null);
             StretchToParent(tickerRoot.GetComponent<RectTransform>());
             Color goldColor = new Color(1f, 0.788f, 0.110f, 1f);
-            TMP_Text weeklyTitle = CreatePositionedText(tickerRoot, "WeeklyTitle", "HOY", 11.5f,
-                TextAlignmentOptions.Center, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.92f), goldColor);
+            TMP_Text weeklyTitle = CreatePositionedText(tickerRoot, "WeeklyTitle", "HOY", 10.5f,
+                TextAlignmentOptions.Center, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.93f), goldColor);
             weeklyTitle.fontStyle = FontStyles.Bold;
-            weeklyTitle.characterSpacing = 0.6f;
-            TMP_Text weekly = CreatePositionedText(tickerRoot, "WeeklyLabel", "0", 23f, TextAlignmentOptions.Center,
-                new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.54f), goldColor);
+            weeklyTitle.characterSpacing = 0.5f;
+            TMP_Text weekly = CreatePositionedText(tickerRoot, "WeeklyLabel", "0", 22f, TextAlignmentOptions.Center,
+                new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.56f), goldColor);
             weekly.fontStyle = FontStyles.Bold;
 
             settings = CreateIconButton(root, "SettingsButton", "", circle, theme,
@@ -1146,8 +1146,8 @@ namespace NumberDrop.Editor
             RectTransform interiorRect = boardInterior.GetComponent<RectTransform>();
             interiorRect.anchorMin = Vector2.zero;
             interiorRect.anchorMax = Vector2.one;
-            interiorRect.offsetMin = new Vector2(4f, 4f);
-            interiorRect.offsetMax = new Vector2(-4f, -4f);
+            interiorRect.offsetMin = new Vector2(3f, 3f);
+            interiorRect.offsetMax = new Vector2(-3f, -3f);
             Image interiorImage = EnsureSingleComponent<Image>(boardInterior, report);
             interiorImage.sprite = rounded;
             interiorImage.type = Image.Type.Sliced;
@@ -1424,7 +1424,7 @@ namespace NumberDrop.Editor
             GameObject header = root.transform.parent.Find("HeaderRoot").gameObject;
             undo = CreateIconButton(header, "UndoButton", "", circle, theme,
                 new Color(1f, 0.741f, 0.161f, 1f), Color.white,
-                new Vector2(0.030f, 0.060f), new Vector2(0.162f, 0.330f), 28f);
+                new Vector2(0.050f, 0.133f), new Vector2(0.185f, 0.457f), 28f);
             ColorBlock undoColors = undo.colors;
             undoColors.disabledColor = Color.white;
             undo.colors = undoColors;
@@ -1432,12 +1432,12 @@ namespace NumberDrop.Editor
 
             restart = CreateIconButton(header, "RestartButton", "", circle, theme,
                 new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
-                new Vector2(0.845f, 0.600f), new Vector2(0.990f, 0.890f), 28f);
+                new Vector2(0.874f, 0.632f), new Vector2(1.000f, 0.933f), 28f);
             ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.58f);
 
             pause = CreateIconButton(header, "PauseButton", "", circle, theme,
                 new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
-                new Vector2(0.010f, 0.600f), new Vector2(0.155f, 0.890f), 28f);
+                new Vector2(0.000f, 0.632f), new Vector2(0.126f, 0.933f), 28f);
             ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.52f);
 
             GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);

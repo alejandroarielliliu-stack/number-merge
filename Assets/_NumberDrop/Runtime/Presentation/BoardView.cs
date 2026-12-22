@@ -331,7 +331,7 @@ namespace NumberDrop.Presentation
                     RectTransform shade = columnShades[column];
                     if (shade == null) continue;
                     shade.anchorMin = shade.anchorMax = new Vector2(0.5f, 0.5f);
-                    shade.sizeDelta = new Vector2(stripeWidth, _layout.ContentSize.y + 4f);
+                    shade.sizeDelta = new Vector2(stripeWidth, _layout.ContentSize.y + 1f);
                     shade.anchoredPosition = new Vector2(_layout.GetColumnCenterX(column), 0f);
                 }
             }
@@ -355,10 +355,10 @@ namespace NumberDrop.Presentation
             {
                 float height = Mathf.Max(20f, _layout.CellSize.y * 0.85f);
                 dangerGlow.anchorMin = dangerGlow.anchorMax = new Vector2(0.5f, 0.5f);
-                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x + 2f, height);
+                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x, height);
                 dangerGlow.anchoredPosition = new Vector2(
                     0f,
-                    _layout.ContentSize.y * 0.5f + 1f - height * 0.5f);
+                    _layout.ContentSize.y * 0.5f - height * 0.5f);
             }
         }
 
