@@ -38,6 +38,7 @@ namespace NumberDrop.Presentation
         private readonly BoardLayout _layout = new BoardLayout();
         private Vector2 _lastSize;
         private bool _inDanger;
+        private float _desaturation;
         private Coroutine _borderRoutine;
 
         public RectTransform BoardRect { get { return boardRect; } }
@@ -50,6 +51,7 @@ namespace NumberDrop.Presentation
         public int VisibleTileCount { get { return _tiles.Count; } }
         public int GridCellCount { get { return gridCells == null ? 0 : gridCells.Length; } }
         public int ColumnDividerCount { get { return columnDividers == null ? 0 : columnDividers.Length; } }
+        public float Desaturation { get { return _desaturation; } }
 
         public void Configure(
             RectTransform rect,
@@ -107,6 +109,22 @@ namespace NumberDrop.Presentation
             }
             if (_borderRoutine != null) StopCoroutine(_borderRoutine);
             _borderRoutine = StartCoroutine(AnimateBorderRoutine(target, 0.22f));
+        }
+
+        public void SetDesaturation(float amount)
+        {
+            _desaturation = Mathf.Clamp01(amount);
+            foreach (KeyValuePair<long, TileView> entry in _tiles)
+            {
+                if (entry.Value != null) entry.Value.SetDesaturation(_desaturation);
+            }
+
+            if (boardBorderImage != null)
+            {
+                if (_borderRoutine != null) { StopCoroutine(_borderRoutine); _borderRoutine = null; }
+                Color baseBorder = _inDanger ? dangerBorderColor : normalBorderColor;
+                boardBorderImage.color = Color.Lerp(baseBorder, normalBorderColor, _desaturation);
+            }
         }
 
         private IEnumerator AnimateBorderRoutine(Color target, float duration)
@@ -258,6 +276,7 @@ namespace NumberDrop.Presentation
             if (snapshot == null) throw new ArgumentNullException(nameof(snapshot));
             using (SynchronizeMarker.Auto())
             {
+                _desaturation = 0f;
                 RefreshLayout(false);
                 _expected.Clear();
                 TileState[] states = snapshot.GetTiles();

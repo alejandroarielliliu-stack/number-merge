@@ -13,6 +13,10 @@ namespace NumberDrop.Presentation
         [SerializeField] private TMP_Text valueLabel;
         [SerializeField] private CanvasGroup canvasGroup;
 
+        private Color _baseFillColor = Color.white;
+        private Color _baseTextColor = Color.white;
+        private bool _hasBaseColors;
+
         public long TileId { get; private set; }
         public TileValue Value { get; private set; }
         public BoardPosition Position { get; private set; }
@@ -51,9 +55,40 @@ namespace NumberDrop.Presentation
             if (catalog != null)
             {
                 TileVisualStyle style = catalog.GetStyle(value);
+                _baseFillColor = style.Fill;
+                _baseTextColor = style.Text;
+                _hasBaseColors = true;
                 if (fill != null) fill.color = style.Fill;
                 if (valueLabel != null) valueLabel.color = style.Text;
             }
+        }
+
+        public void SetDesaturation(float amount)
+        {
+            float t = Mathf.Clamp01(amount);
+            if (!_hasBaseColors)
+            {
+                if (fill != null) _baseFillColor = fill.color;
+                if (valueLabel != null) _baseTextColor = valueLabel.color;
+                _hasBaseColors = true;
+            }
+
+            if (fill != null) fill.color = DesaturateColor(_baseFillColor, t);
+            if (valueLabel != null)
+                valueLabel.color = Color.Lerp(_baseTextColor, new Color(0.76f, 0.78f, 0.82f, _baseTextColor.a), t * 0.52f);
+        }
+
+        public static Color DesaturateColor(Color source, float amount)
+        {
+            float t = Mathf.Clamp01(amount);
+            if (t <= 0f) return source;
+            float lum = source.r * 0.299f + source.g * 0.587f + source.b * 0.114f;
+            Color mutedGray = new Color(
+                Mathf.Lerp(lum, 0.49f, 0.38f),
+                Mathf.Lerp(lum, 0.50f, 0.38f),
+                Mathf.Lerp(lum, 0.54f, 0.38f),
+                source.a);
+            return Color.Lerp(source, mutedGray, t * 0.58f);
         }
 
         public void SetPosition(BoardPosition value) { Position = value; }
@@ -62,6 +97,11 @@ namespace NumberDrop.Presentation
         {
             if (rectTransform != null) rectTransform.localScale = Vector3.one;
             if (canvasGroup != null) canvasGroup.alpha = 1f;
+            if (_hasBaseColors)
+            {
+                if (fill != null) fill.color = _baseFillColor;
+                if (valueLabel != null) valueLabel.color = _baseTextColor;
+            }
         }
 
         public void ClearForPool()

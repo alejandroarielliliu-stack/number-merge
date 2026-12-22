@@ -141,6 +141,22 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void GameOverSequence_DesaturationReducesChromaAndCrownPopOvershootsThenSettles()
+        {
+            Color vivid = new Color(1f, 0.75f, 0.0f, 1f);
+            Assert.That(TileView.DesaturateColor(vivid, 0f), Is.EqualTo(vivid));
+            Color muted = TileView.DesaturateColor(vivid, 1f);
+            float vividSpread = Mathf.Max(vivid.r, Mathf.Max(vivid.g, vivid.b)) - Mathf.Min(vivid.r, Mathf.Min(vivid.g, vivid.b));
+            float mutedSpread = Mathf.Max(muted.r, Mathf.Max(muted.g, muted.b)) - Mathf.Min(muted.r, Mathf.Min(muted.g, muted.b));
+            Assert.That(mutedSpread, Is.LessThan(vividSpread * 0.55f));
+            Assert.That(muted.a, Is.EqualTo(vivid.a).Within(0.0001f));
+
+            Assert.That(GameOverView.EvaluateCrownPopScale(0f), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(GameOverView.EvaluateCrownPopScale(0.65f), Is.GreaterThan(1.10f));
+            Assert.That(GameOverView.EvaluateCrownPopScale(1f), Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
         public void PresentationState_ResetClearsTransientOverlays()
         {
             PresentationState state = new PresentationState();

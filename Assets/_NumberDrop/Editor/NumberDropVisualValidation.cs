@@ -202,6 +202,29 @@ namespace NumberDrop.Editor
                 continueModal.Show();
                 Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_ContinueModal.png");
                 continueModal.Hide();
+
+                // Capture the 4 phases of the Game Over sequence over a full 5x6 board (matches strip_08_gameover_sequence.png)
+                PopulateFullGameOverBoard(board);
+                nextTile.Show(new TileValue(2), new TileValue(8));
+                System.Numerics.BigInteger goScore = new System.Numerics.BigInteger(2738);
+                System.Numerics.BigInteger goDay = new System.Numerics.BigInteger(197018);
+                System.Numerics.BigInteger goWeek = new System.Numerics.BigInteger(292396);
+                System.Numerics.BigInteger goBest = new System.Numerics.BigInteger(419613);
+
+                gameOver.ApplySequencePreview(0.36f, board, GameDifficulty.Hard, goScore, goDay, goWeek, goBest, false);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_GameOver_Phase1_DesaturateRain.png");
+
+                gameOver.ApplySequencePreview(0.56f, board, GameDifficulty.Hard, goScore, goDay, goWeek, goBest, false);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_GameOver_Phase2_CardFade.png");
+
+                gameOver.ApplySequencePreview(0.81f, board, GameDifficulty.Hard, goScore, goDay, goWeek, goBest, false);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_GameOver_Phase3_PillsStagger.png");
+
+                gameOver.ApplySequencePreview(1.00f, board, GameDifficulty.Hard, goScore, goDay, goWeek, goBest, false);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_GameOver_Phase4_Complete.png");
+
+                gameOver.Hide();
+                board.SetDesaturation(0f);
             }
             finally
             {
@@ -319,6 +342,29 @@ namespace NumberDrop.Editor
                     {
                         sample.PlaceTile(new TileState(id++, new TileValue(grid[row, column]), new BoardPosition(row, column)));
                     }
+                }
+            }
+            board.Synchronize(sample);
+        }
+
+        private static void PopulateFullGameOverBoard(BoardView board)
+        {
+            BoardState sample = new BoardState();
+            long id = 500;
+            int[,] grid =
+            {
+                { 64, 16, 32, 2, 16 },
+                { 32, 4, 128, 4, 2 },
+                { 8, 64, 2, 16, 8 },
+                { 32, 2, 8, 128, 2 },
+                { 16, 128, 256, 2, 4 },
+                { 128, 8, 4, 256, 2 }
+            };
+            for (int row = 0; row < sample.Rows; row++)
+            {
+                for (int column = 0; column < sample.Columns; column++)
+                {
+                    sample.PlaceTile(new TileState(id++, new TileValue(grid[row, column]), new BoardPosition(row, column)));
                 }
             }
             board.Synchronize(sample);

@@ -43,6 +43,7 @@ namespace NumberDrop.Editor
         public const string IconTrophySpritePath = "Assets/_NumberDrop/Art/Generated/IconTrophy.png";
         public const string IconGearSpritePath = "Assets/_NumberDrop/Art/Generated/IconGear.png";
         public const string IconSmileSpritePath = "Assets/_NumberDrop/Art/Generated/IconSmile.png";
+        public const string HollowSquareSpritePath = "Assets/_NumberDrop/Art/Generated/HollowSquare.png";
         public const string SfxFolder = "Assets/_NumberDrop/Audio/SFX";
         private static VisualTheme _activeTheme;
         private static Sprite _dangerGradientSprite;
@@ -57,6 +58,7 @@ namespace NumberDrop.Editor
         private static Sprite _iconTrophySprite;
         private static Sprite _iconGearSprite;
         private static Sprite _iconSmileSprite;
+        private static Sprite _hollowSquareSprite;
 
         private static bool _suppressDialogs;
 
@@ -83,6 +85,7 @@ namespace NumberDrop.Editor
             _iconTrophySprite = EnsureTrophyIconSprite(report);
             _iconGearSprite = EnsureGearIconSprite(report);
             _iconSmileSprite = EnsureSmileIconSprite(report);
+            _hollowSquareSprite = EnsureHollowSquareSprite(report);
             EnsureAudioClips(gameConfig.Audio, report);
             TileView tilePrefab = BuildTilePrefab(tileSprite, gameConfig.VisualTheme, report);
             BuildBootScene(gameConfig, report);
@@ -638,6 +641,36 @@ namespace NumberDrop.Editor
             return SaveGeneratedSprite(IconSmileSpritePath, tex, 64f);
         }
 
+        private static Sprite EnsureHollowSquareSprite(List<string> report)
+        {
+            const int size = 64;
+            const float radius = 10f;
+            const float border = 7.5f;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float cx = Mathf.Clamp(p.x, radius, size - radius);
+                    float cy = Mathf.Clamp(p.y, radius, size - radius);
+                    float outerDist = Vector2.Distance(p, new Vector2(cx, cy)) - radius;
+                    float outerAlpha = Mathf.Clamp01(0.75f - outerDist);
+
+                    float innerMargin = border;
+                    float innerR = Mathf.Max(2f, radius - border * 0.65f);
+                    float icx = Mathf.Clamp(p.x, innerMargin + innerR, size - innerMargin - innerR);
+                    float icy = Mathf.Clamp(p.y, innerMargin + innerR, size - innerMargin - innerR);
+                    float innerDist = Vector2.Distance(p, new Vector2(icx, icy)) - innerR;
+                    float holeAlpha = Mathf.Clamp01(innerDist + 0.75f);
+
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Min(outerAlpha, holeAlpha)));
+                }
+            }
+            report.Add("Generated crisp hollow rounded square particle sprite for Game Over.");
+            return SaveGeneratedSprite(HollowSquareSpritePath, tex, size);
+        }
+
         private static Sprite EnsureCircleSprite(List<string> report)
         {
             const int size = 64;
@@ -978,7 +1011,7 @@ namespace NumberDrop.Editor
                 out RectTransform boardVisualRoot, out MergeFeedbackPool mergeEffects, out Image dropTrailImage);
             BuildControls(controlsRoot, rounded, circle, gameConfig.VisualTheme,
                 out Button undoButton, out Button restartButton, out Button pauseButton, out GameplayHintView hint);
-            BuildOverlays(overlayRoot, rounded, circle, gameConfig.VisualTheme,
+            BuildOverlays(overlayRoot, rounded, tileSprite, circle, gameConfig.VisualTheme,
                 out StartMenuView startMenuView, out Button menuPlayButton, out Button menuHelpButton, out Button menuSettingsButton,
                 out ContinueGameView continueView, out Button continueRestartButton, out Button continueResumeButton,
                 out QuickHelpView quickHelpView, out Button quickHelpCloseButton,
@@ -1544,7 +1577,7 @@ namespace NumberDrop.Editor
         }
 
         private static void BuildOverlays(
-            GameObject root, Sprite rounded, Sprite circle, VisualTheme theme,
+            GameObject root, Sprite rounded, Sprite tileSprite, Sprite circle, VisualTheme theme,
             out StartMenuView startMenu, out Button menuPlay, out Button menuHelp, out Button menuSettings,
             out ContinueGameView continueView, out Button continueRestart, out Button continueResume,
             out QuickHelpView quickHelp, out Button quickHelpClose,
@@ -1585,103 +1618,209 @@ namespace NumberDrop.Editor
             restartConfirm = CreateButton(restartPanel, "ConfirmButton", "REINICIAR", rounded, theme, ButtonStyle.Danger, new Vector2(0.05f, 0.18f), new Vector2(0.475f, 0.37f));
             restartCancel = CreateButton(restartPanel, "CancelButton", "CONTINUAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.525f, 0.18f), new Vector2(0.95f, 0.37f));
 
-            // Game Over: reference-style warm rose-mauve backdrop, cream summary card, 3 trophy pills, coral Home + green JUGAR DE NUEVO
-            GameObject gameOverObject = BuildOverlay(root, "GameOverOverlay", "JUEGO TERMINADO", rounded, theme, out GameObject gameOverPanel, new Vector2(368f, 620f));
-            Image goShade = gameOverObject.GetComponent<Image>();
-            if (goShade != null) goShade.color = new Color(0.185f, 0.135f, 0.160f, 0.91f);
-            StyleTransparentOverlayPanel(gameOverPanel);
-            TMP_Text goTitle = gameOverPanel.transform.Find("Title").GetComponent<TMP_Text>();
-            goTitle.color = Color.white;
-            goTitle.fontSize = 27f;
-            goTitle.fontSizeMax = 27f;
-            goTitle.characterSpacing = 0.8f;
-            SetAnchors(goTitle.gameObject, new Vector2(0.04f, 0.84f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
+            // Game Over: 3-phase reference sequence (hollow/solid grey square rain over desaturated board -> warm rose-mauve card + cream card + mini mascot + popping crown + 3 trophy pills)
+            GameObject gameOverObject = EnsureChild(root, "GameOverOverlay", true, null);
+            StretchToParent(gameOverObject.GetComponent<RectTransform>());
+            Image goRootHit = EnsureSingleComponent<Image>(gameOverObject, null);
+            goRootHit.sprite = null;
+            goRootHit.color = Color.clear;
+            goRootHit.raycastTarget = true;
+            CanvasGroup goRootGroup = EnsureSingleComponent<CanvasGroup>(gameOverObject, null);
+            RemoveDirectChild(gameOverObject, "Panel", null);
 
-            TMP_Text scoreHeading = CreatePositionedText(gameOverPanel, "ScoreHeading", "Puntuación", 18f, TextAlignmentOptions.Center,
-                new Vector2(0.10f, 0.76f), new Vector2(0.90f, 0.83f), new Color(0.96f, 0.67f, 0.55f, 1f));
+            // Phase 1 rain layer positioned cleanly over the 5x6 board
+            GameObject rainRootObj = EnsureChild(gameOverObject, "GameOverSquareRain", true, null);
+            SetAnchors(rainRootObj, new Vector2(0.055f, 0.156f), new Vector2(0.945f, 0.636f), Vector2.zero, Vector2.zero);
+            Image[] rainPool = new Image[22];
+            for (int i = 0; i < rainPool.Length; i++)
+            {
+                GameObject sq = EnsureChild(rainRootObj, "RainSq_" + i.ToString("00"), true, null);
+                RectTransform sqRect = sq.GetComponent<RectTransform>();
+                sqRect.anchorMin = sqRect.anchorMax = new Vector2(0.5f, 0.5f);
+                sqRect.sizeDelta = new Vector2(18f, 18f);
+                sqRect.anchoredPosition = Vector2.zero;
+                Image sqImg = EnsureSingleComponent<Image>(sq, null);
+                sqImg.sprite = (i & 1) == 0 ? _hollowSquareSprite : tileSprite;
+                sqImg.type = Image.Type.Simple;
+                sqImg.color = new Color(0.84f, 0.86f, 0.90f, 0.7f);
+                sqImg.raycastTarget = false;
+                sq.SetActive(false);
+                rainPool[i] = sqImg;
+            }
+            rainRootObj.SetActive(false);
+
+            // Phase 2+ modal backdrop & warm mauve card
+            GameObject modalBackdrop = EnsureChild(gameOverObject, "ModalBackdrop", true, null);
+            StretchToParent(modalBackdrop.GetComponent<RectTransform>());
+            Image goShade = EnsureSingleComponent<Image>(modalBackdrop, null);
+            goShade.sprite = null;
+            goShade.color = new Color(0.145f, 0.115f, 0.155f, 0.90f);
+            goShade.raycastTarget = true;
+            CanvasGroup modalContentGroup = EnsureSingleComponent<CanvasGroup>(modalBackdrop, null);
+
+            GameObject gameOverPanel = EnsureChild(modalBackdrop, "Panel", true, null);
+            RectTransform goPanelRect = gameOverPanel.GetComponent<RectTransform>();
+            goPanelRect.anchorMin = goPanelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            goPanelRect.sizeDelta = new Vector2(382f, 650f);
+            goPanelRect.anchoredPosition = new Vector2(0f, -12f);
+
+            // Outer rounded warm rose-mauve card matching 13_gameover_card_complete.png
+            GameObject mauveCard = EnsureChild(gameOverPanel, "OuterMauveCard", true, null);
+            SetAnchors(mauveCard, new Vector2(0.02f, 0.245f), new Vector2(0.98f, 0.960f), Vector2.zero, Vector2.zero);
+            Image mauveImg = EnsureSingleComponent<Image>(mauveCard, null);
+            mauveImg.sprite = rounded;
+            mauveImg.type = Image.Type.Sliced;
+            mauveImg.color = new Color(0.415f, 0.305f, 0.338f, 0.94f); // warm rose-mauve card
+            mauveImg.raycastTarget = false;
+
+            TMP_Text goTitle = CreatePositionedText(mauveCard, "Title", "JUEGO TERMINADO", 28f, TextAlignmentOptions.Center,
+                new Vector2(0.04f, 0.845f), new Vector2(0.96f, 0.955f), new Color(1f, 0.945f, 0.91f, 1f));
+            goTitle.fontStyle = FontStyles.Bold;
+            goTitle.characterSpacing = 0.6f;
+
+            TMP_Text scoreHeading = CreatePositionedText(mauveCard, "ScoreHeading", "Puntuación", 20f, TextAlignmentOptions.Center,
+                new Vector2(0.10f, 0.725f), new Vector2(0.90f, 0.815f), new Color(1f, 0.686f, 0.482f, 1f));
             scoreHeading.fontStyle = FontStyles.Bold;
 
-            TMP_Text finalScore = CreatePositionedText(gameOverPanel, "FinalScore", "0", 44f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.65f), new Vector2(0.94f, 0.76f), new Color(1f, 0.682f, 0.471f, 1f));
+            TMP_Text finalScore = CreatePositionedText(mauveCard, "FinalScore", "0", 46f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.585f), new Vector2(0.94f, 0.725f), new Color(1f, 0.686f, 0.482f, 1f));
             finalScore.fontStyle = FontStyles.Bold;
 
-            TMP_Text records = CreatePositionedText(gameOverPanel, "Records", "", 11f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.61f), new Vector2(0.94f, 0.64f), Color.clear);
-            TMP_Text highest = CreatePositionedText(gameOverPanel, "Highest", "", 11f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.61f), Color.clear);
-            TMP_Text record = CreatePositionedText(gameOverPanel, "RecordIndicator", "", 14f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.65f), new Color(1f, 0.788f, 0.110f, 1f));
+            TMP_Text records = CreatePositionedText(mauveCard, "Records", "", 11f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.55f), new Vector2(0.94f, 0.58f), Color.clear);
+            TMP_Text highest = CreatePositionedText(mauveCard, "Highest", "", 11f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.53f), new Vector2(0.94f, 0.55f), Color.clear);
+            TMP_Text record = CreatePositionedText(mauveCard, "RecordIndicator", "", 13.5f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.535f), new Vector2(0.94f, 0.585f), new Color(1f, 0.788f, 0.110f, 1f));
             record.fontStyle = FontStyles.Bold;
 
-            GameObject summaryCard = EnsureChild(gameOverPanel, "SummaryCard", true, null);
-            SetAnchors(summaryCard, new Vector2(0.04f, 0.25f), new Vector2(0.96f, 0.57f), Vector2.zero, Vector2.zero);
+            GameObject summaryCard = EnsureChild(mauveCard, "SummaryCard", true, null);
+            SetAnchors(summaryCard, new Vector2(0.045f, 0.040f), new Vector2(0.955f, 0.455f), Vector2.zero, Vector2.zero);
             Image cardImage = EnsureSingleComponent<Image>(summaryCard, null);
             cardImage.sprite = rounded;
             cardImage.type = Image.Type.Sliced;
             cardImage.color = new Color(1f, 0.906f, 0.839f, 1f); // #FFE7D6 warm cream
             cardImage.raycastTarget = false;
 
-            Color coralLabel = new Color(0.94f, 0.48f, 0.36f, 1f);
-            TMP_Text modeLeft = CreatePositionedText(summaryCard, "ModeLeft", "MODO", 14f, TextAlignmentOptions.Right,
-                new Vector2(0.06f, 0.77f), new Vector2(0.39f, 0.93f), coralLabel);
+            Color coralLabel = StartMenuView.HardColor;
+            TMP_Text modeLeft = CreatePositionedText(summaryCard, "ModeLeft", "MODO", 15f, TextAlignmentOptions.Right,
+                new Vector2(0.06f, 0.77f), new Vector2(0.37f, 0.93f), coralLabel);
             modeLeft.fontStyle = FontStyles.Bold;
-            TMP_Text modeRight = CreatePositionedText(summaryCard, "ModeRight", "NORMAL", 14f, TextAlignmentOptions.Left,
-                new Vector2(0.61f, 0.77f), new Vector2(0.94f, 0.93f), coralLabel);
+            TMP_Text modeRight = CreatePositionedText(summaryCard, "ModeRight", "DIFÍCIL", 15f, TextAlignmentOptions.Left,
+                new Vector2(0.63f, 0.77f), new Vector2(0.94f, 0.93f), coralLabel);
             modeRight.fontStyle = FontStyles.Bold;
 
+            // Mini difficulty mascot emblem with white outline + popping crown above its head (matches 13_gameover_card_complete.png)
             GameObject emblemOuter = EnsureChild(summaryCard, "ModeEmblem", true, null);
             RectTransform emblemRect = emblemOuter.GetComponent<RectTransform>();
-            emblemRect.anchorMin = emblemRect.anchorMax = new Vector2(0.5f, 0.98f);
-            emblemRect.sizeDelta = new Vector2(54f, 54f);
+            emblemRect.anchorMin = emblemRect.anchorMax = new Vector2(0.5f, 0.97f);
+            emblemRect.sizeDelta = new Vector2(62f, 62f);
             emblemRect.anchoredPosition = Vector2.zero;
-            Image emblemRing = EnsureSingleComponent<Image>(emblemOuter, null);
-            emblemRing.sprite = circle;
-            emblemRing.color = Color.white;
-            emblemRing.raycastTarget = false;
-            GameObject emblemInner = EnsureChild(emblemOuter, "Inner", true, null);
-            RectTransform innerEmblemRect = emblemInner.GetComponent<RectTransform>();
-            innerEmblemRect.anchorMin = Vector2.zero; innerEmblemRect.anchorMax = Vector2.one;
-            innerEmblemRect.offsetMin = new Vector2(4f, 4f); innerEmblemRect.offsetMax = new Vector2(-4f, -4f);
-            Image emblemFill = EnsureSingleComponent<Image>(emblemInner, null);
-            emblemFill.sprite = circle;
-            emblemFill.color = new Color(0.98f, 0.45f, 0.31f, 1f);
-            emblemFill.raycastTarget = false;
-            GameObject emblemCrown = EnsureChild(emblemInner, "Crown", true, null);
-            SetAnchors(emblemCrown, new Vector2(0.20f, 0.22f), new Vector2(0.80f, 0.78f), Vector2.zero, Vector2.zero);
-            Image emblemCrownImg = EnsureSingleComponent<Image>(emblemCrown, null);
-            emblemCrownImg.sprite = _iconCrownSprite;
-            emblemCrownImg.preserveAspect = true;
-            emblemCrownImg.color = Color.white;
-            emblemCrownImg.raycastTarget = false;
+
+            // Popping white crown right above the mascot head
+            GameObject crownHolder = EnsureChild(emblemOuter, "CrownPop", true, null);
+            RectTransform crownPopRect = crownHolder.GetComponent<RectTransform>();
+            crownPopRect.anchorMin = crownPopRect.anchorMax = new Vector2(0.5f, 0.5f);
+            crownPopRect.sizeDelta = new Vector2(36f, 24f);
+            crownPopRect.anchoredPosition = new Vector2(0f, 36f);
+            Image crownPopImg = EnsureSingleComponent<Image>(crownHolder, null);
+            crownPopImg.sprite = _iconCrownSprite;
+            crownPopImg.preserveAspect = true;
+            crownPopImg.color = new Color(1f, 0.93f, 0.89f, 1f);
+            crownPopImg.raycastTarget = false;
+            CanvasGroup crownPopGroup = EnsureSingleComponent<CanvasGroup>(crownHolder, null);
+
+            RectTransform goLeftEar = BuildGameOverMiniEar(emblemOuter, "LeftEar", circle, new Vector2(-21f, 20f), 42f);
+            RectTransform goRightEar = BuildGameOverMiniEar(emblemOuter, "RightEar", circle, new Vector2(21f, 20f), -42f);
+
+            GameObject goWhiteRing = EnsureChild(emblemOuter, "WhiteRing", true, null);
+            RectTransform goWhiteRect = goWhiteRing.GetComponent<RectTransform>();
+            goWhiteRect.anchorMin = goWhiteRect.anchorMax = new Vector2(0.5f, 0.5f);
+            goWhiteRect.sizeDelta = new Vector2(60f, 60f);
+            goWhiteRect.anchoredPosition = Vector2.zero;
+            Image goWhiteImg = EnsureSingleComponent<Image>(goWhiteRing, null);
+            goWhiteImg.sprite = circle;
+            goWhiteImg.color = Color.white;
+            goWhiteImg.raycastTarget = false;
+
+            GameObject goBlackRing = EnsureChild(emblemOuter, "BlackRing", true, null);
+            RectTransform goBlackRect = goBlackRing.GetComponent<RectTransform>();
+            goBlackRect.anchorMin = goBlackRect.anchorMax = new Vector2(0.5f, 0.5f);
+            goBlackRect.sizeDelta = new Vector2(50f, 50f);
+            goBlackRect.anchoredPosition = Vector2.zero;
+            Image goBlackImg = EnsureSingleComponent<Image>(goBlackRing, null);
+            goBlackImg.sprite = circle;
+            goBlackImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
+            goBlackImg.raycastTarget = false;
+
+            GameObject goFaceObj = EnsureChild(emblemOuter, "Face", true, null);
+            RectTransform goFaceRect = goFaceObj.GetComponent<RectTransform>();
+            goFaceRect.anchorMin = goFaceRect.anchorMax = new Vector2(0.5f, 0.5f);
+            goFaceRect.sizeDelta = new Vector2(40f, 40f);
+            goFaceRect.anchoredPosition = Vector2.zero;
+            Image goFaceImg = EnsureSingleComponent<Image>(goFaceObj, null);
+            goFaceImg.sprite = circle;
+            goFaceImg.color = StartMenuView.HardColor;
+            goFaceImg.raycastTarget = false;
+
+            BuildMiniMascotEye(goFaceObj, "LeftEye", circle, new Vector2(-8.2f, 0.5f));
+            BuildMiniMascotEye(goFaceObj, "RightEye", circle, new Vector2(8.2f, 0.5f));
+            RectTransform goLeftBrow = BuildMiniMascotBrow(goFaceObj, "LeftBrow", new Vector2(-8.2f, 6f), -20f);
+            RectTransform goRightBrow = BuildMiniMascotBrow(goFaceObj, "RightBrow", new Vector2(8.2f, 6f), 20f);
+
+            GameObject goMouthObj = EnsureChild(goFaceObj, "Mouth", true, null);
+            RectTransform goMouthRect = goMouthObj.GetComponent<RectTransform>();
+            goMouthRect.anchorMin = goMouthRect.anchorMax = new Vector2(0.5f, 0.5f);
+            goMouthRect.sizeDelta = new Vector2(17f, 8.5f);
+            goMouthRect.anchoredPosition = new Vector2(2f, -8.5f);
+            Image goMouthImg = EnsureSingleComponent<Image>(goMouthObj, null);
+            goMouthImg.sprite = _iconSmileSprite;
+            goMouthImg.preserveAspect = true;
+            goMouthImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
+            goMouthImg.raycastTarget = false;
 
             CanvasGroup[] pills = new CanvasGroup[3];
             TMP_Text dayValue = CreateRecordPill(summaryCard, "Pill_Day", rounded, "Mejor del día",
-                new Color(0.49f, 0.38f, 0.34f, 1f), new Color(1f, 0.788f, 0.110f, 1f),
-                new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.73f), out pills[0]);
+                new Color(0.47f, 0.35f, 0.35f, 1f), new Color(1f, 0.788f, 0.110f, 1f),
+                new Vector2(0.055f, 0.54f), new Vector2(0.945f, 0.73f), out pills[0]);
             TMP_Text weekValue = CreateRecordPill(summaryCard, "Pill_Week", rounded, "Mejor de la semana",
-                new Color(0.51f, 0.35f, 0.38f, 1f), new Color(1f, 0.573f, 0.635f, 1f),
-                new Vector2(0.06f, 0.31f), new Vector2(0.94f, 0.50f), out pills[1]);
+                new Color(0.49f, 0.35f, 0.38f, 1f), new Color(1f, 0.573f, 0.635f, 1f),
+                new Vector2(0.055f, 0.31f), new Vector2(0.945f, 0.50f), out pills[1]);
             TMP_Text allTimeValue = CreateRecordPill(summaryCard, "Pill_AllTime", rounded, "Mejor histórico",
-                new Color(0.35f, 0.42f, 0.46f, 1f), new Color(0.212f, 0.863f, 0.761f, 1f),
-                new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.27f), out pills[2]);
+                new Color(0.46f, 0.34f, 0.38f, 1f), new Color(0.212f, 0.863f, 0.761f, 1f),
+                new Vector2(0.055f, 0.08f), new Vector2(0.945f, 0.27f), out pills[2]);
 
             gameOver = EnsureSingleComponent<GameOverView>(gameOverObject, null);
-            gameOver.ConfigureOverlay(gameOverObject.GetComponent<CanvasGroup>(), gameOverPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
+            gameOver.ConfigureOverlay(goRootGroup, null, 0f);
             gameOver.ConfigureScore(finalScore, records, highest, record);
-            gameOver.ConfigureReferenceCard(modeRight, dayValue, weekValue, allTimeValue, pills);
+            gameOver.ConfigureReferenceCard(modeRight, dayValue, weekValue, allTimeValue, pills, modeLeft);
+            gameOver.ConfigureSequenceElements(
+                modalContentGroup,
+                goPanelRect,
+                goFaceImg,
+                goLeftEar,
+                goRightEar,
+                goLeftBrow,
+                goRightBrow,
+                goMouthRect,
+                crownPopRect,
+                crownPopGroup,
+                rainRootObj.GetComponent<RectTransform>(),
+                rainPool);
 
             RemoveDirectChild(gameOverPanel, "UndoButton", null);
             gameOverSettings = CreateButton(gameOverPanel, "SettingsButton", "", rounded, theme, ButtonStyle.Danger,
-                new Vector2(0.08f, 0.11f), new Vector2(0.28f, 0.215f));
+                new Vector2(0.08f, 0.108f), new Vector2(0.28f, 0.208f));
             ConfigureSpriteIcon(gameOverSettings.gameObject, _iconHomeSprite, Color.white, 0.54f);
             newGame = CreateButton(gameOverPanel, "NewGameButton", "JUGAR DE\nNUEVO", rounded, theme, ButtonStyle.Primary,
-                new Vector2(0.32f, 0.11f), new Vector2(0.92f, 0.215f));
+                new Vector2(0.32f, 0.108f), new Vector2(0.92f, 0.208f));
             TMP_Text newGameLabel = newGame.GetComponentInChildren<TMP_Text>();
             if (newGameLabel != null)
             {
                 newGameLabel.textWrappingMode = TextWrappingModes.Normal;
-                newGameLabel.fontSize = 18f;
-                newGameLabel.fontSizeMax = 18f;
+                newGameLabel.fontSize = 19f;
+                newGameLabel.fontSizeMax = 19f;
+                newGameLabel.color = Color.white;
             }
             gameOverUndo = CreateButton(gameOverPanel, "GameOverUndoButton", "DESHACER", rounded, theme, ButtonStyle.Secondary,
                 new Vector2(0.22f, 0.01f), new Vector2(0.78f, 0.085f));
@@ -1951,6 +2090,68 @@ namespace NumberDrop.Editor
             startMenu.ConfigureRollingLabel(labelTrackRect, easyLbl, mediumLbl, hardLbl, labelStep);
             startMenu.ConfigureMascot(mascotRect, faceImg, leftEar, rightEar, leftBrow, rightBrow, mouthRect, leftEyeGlint, rightEyeGlint);
             startMenu.SetDifficultyImmediate(GameDifficulty.Normal);
+        }
+
+        private static RectTransform BuildGameOverMiniEar(GameObject parent, string name, Sprite circle, Vector2 position, float angle)
+        {
+            GameObject ear = EnsureChild(parent, name, true, null);
+            RectTransform rect = ear.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(22f, 28f);
+            rect.anchoredPosition = position;
+            rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            Image outer = EnsureSingleComponent<Image>(ear, null);
+            outer.sprite = circle;
+            outer.color = Color.white;
+            outer.raycastTarget = false;
+
+            GameObject inner = EnsureChild(ear, "Inner", true, null);
+            RectTransform innerRect = inner.GetComponent<RectTransform>();
+            innerRect.anchorMin = Vector2.zero; innerRect.anchorMax = Vector2.one;
+            innerRect.offsetMin = new Vector2(4f, 4f); innerRect.offsetMax = new Vector2(-4f, -4f);
+            Image innerImg = EnsureSingleComponent<Image>(inner, null);
+            innerImg.sprite = circle;
+            innerImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
+            innerImg.raycastTarget = false;
+            return rect;
+        }
+
+        private static void BuildMiniMascotEye(GameObject parent, string name, Sprite circle, Vector2 position)
+        {
+            GameObject eye = EnsureChild(parent, name, true, null);
+            RectTransform eyeRect = eye.GetComponent<RectTransform>();
+            eyeRect.anchorMin = eyeRect.anchorMax = new Vector2(0.5f, 0.5f);
+            eyeRect.sizeDelta = new Vector2(11.5f, 11.5f);
+            eyeRect.anchoredPosition = position;
+            Image eyeImg = EnsureSingleComponent<Image>(eye, null);
+            eyeImg.sprite = circle;
+            eyeImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
+            eyeImg.raycastTarget = false;
+
+            GameObject glint = EnsureChild(eye, "Glint", true, null);
+            RectTransform glintRect = glint.GetComponent<RectTransform>();
+            glintRect.anchorMin = glintRect.anchorMax = new Vector2(0.5f, 0.5f);
+            glintRect.sizeDelta = new Vector2(3.6f, 3.6f);
+            glintRect.anchoredPosition = new Vector2(-1.8f, 1.8f);
+            Image glintImg = EnsureSingleComponent<Image>(glint, null);
+            glintImg.sprite = circle;
+            glintImg.color = Color.white;
+            glintImg.raycastTarget = false;
+        }
+
+        private static RectTransform BuildMiniMascotBrow(GameObject parent, string name, Vector2 position, float angle)
+        {
+            GameObject brow = EnsureChild(parent, name, true, null);
+            RectTransform rect = brow.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(15f, 6.5f);
+            rect.anchoredPosition = position;
+            rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+            Image img = EnsureSingleComponent<Image>(brow, null);
+            img.sprite = null;
+            img.color = StartMenuView.HardColor;
+            img.raycastTarget = false;
+            return rect;
         }
 
         private static RectTransform BuildMascotEar(GameObject parent, string name, Sprite circle, Vector2 position, float angle)

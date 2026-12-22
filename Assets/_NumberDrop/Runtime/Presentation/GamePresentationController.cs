@@ -260,10 +260,12 @@ namespace NumberDrop.Presentation
             _undoInProgress = true;
             CancelPointer();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
+            boardView.SetDesaturation(0f);
             if (feedbackController != null) feedbackController.CancelEffects();
             if (_context.Sessions.TryUndo())
             {
                 if (gameOverView != null) gameOverView.Hide();
+                boardView.SetDesaturation(0f);
                 boardView.Synchronize(_context.Sessions.Session.Board);
                 _state.ResetForSession(_context.Sessions.Session.IsGameOver);
                 RefreshStableViews();
@@ -337,6 +339,7 @@ namespace NumberDrop.Presentation
             if (!IsReady || startMenuView == null) return;
             CancelPointer();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
+            boardView.SetDesaturation(0f);
             if (feedbackController != null) feedbackController.CancelEffects();
             if (saveCurrentImmediately)
             {
@@ -566,13 +569,17 @@ namespace NumberDrop.Presentation
             _state.SetGameOver(true);
             CancelPointer();
             _context.Sessions.SetInteractionEnabled(false);
-            gameOverView.Show(_context.Sessions.Session);
+            if (UnityEngine.Application.isPlaying && !SuppressStartMenuForTests)
+                gameOverView.PlaySequence(_context.Sessions.Session, boardView);
+            else
+                gameOverView.Show(_context.Sessions.Session);
             if (gameplaySfx != null)
             {
                 gameplaySfx.PlayGameOver();
                 if (_context.Sessions.Session.Score > System.Numerics.BigInteger.Zero &&
                     (_context.Sessions.Session.Score == _context.Sessions.Session.Records.GlobalScore ||
-                     _context.Sessions.Session.Score == _context.Sessions.Session.Records.WeeklyScore))
+                     _context.Sessions.Session.Score == _context.Sessions.Session.Records.WeeklyScore ||
+                     _context.Sessions.Session.Score == _context.Sessions.Session.Records.DailyScore))
                     gameplaySfx.PlayNewRecord();
             }
         }
