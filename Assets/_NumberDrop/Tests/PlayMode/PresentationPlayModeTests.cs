@@ -44,9 +44,17 @@ namespace NumberDrop.Tests.PlayMode
             RectTransform preview = CreateRect("Preview", visual).GetComponent<RectTransform>(); Stretch(preview);
             RectTransform effects = CreateRect("Effects", visual).GetComponent<RectTransform>(); Stretch(effects);
             RectTransform[] cells = new RectTransform[0];
+            RectTransform[] shades = new RectTransform[GameRules.DefaultColumns];
+            for (int column = 0; column < shades.Length; column++)
+                shades[column] = CreateRect("Shade_" + column, grid).GetComponent<RectTransform>();
+            RectTransform[] dividers = new RectTransform[GameRules.DefaultColumns - 1];
+            for (int divider = 0; divider < dividers.Length; divider++)
+                dividers[divider] = CreateRect("Divider_" + divider, grid).GetComponent<RectTransform>();
+            RectTransform dangerGlow = CreateRect("DangerGlow", grid).GetComponent<RectTransform>();
             _board = boardObject.AddComponent<BoardView>();
             _board.Configure(visual, visual, grid, staticLayer, animated, preview, effects,
                 _pool, _catalog, _boardConfig, cells);
+            _board.ConfigureGridDecorations(shades, dividers, dangerGlow);
             _board.RefreshLayout(true);
         }
 
@@ -137,6 +145,18 @@ namespace NumberDrop.Tests.PlayMode
         }
 
         [Test]
+        public void NextTileView_TwoValueOverloadShowsTheRealFollowingTile()
+        {
+            GameObject go = CreateRect("NextPair", _root.transform); Image image = go.AddComponent<Image>();
+            TMP_Text label = CreateRect("Label", go.transform).AddComponent<TextMeshProUGUI>();
+            NextTileView next = go.AddComponent<NextTileView>(); next.Configure(label, null, image, _catalog);
+
+            next.Show(new TileValue(4), new TileValue(16));
+
+            Assert.AreEqual("16", next.DisplayedValue);
+        }
+
+        [Test]
         public void DropPreview_ShowValidTracksValidity()
         {
             DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(7, 2), true);
@@ -144,10 +164,83 @@ namespace NumberDrop.Tests.PlayMode
         }
 
         [Test]
+        public void DropPreview_ValidPressShowsGhostAtExactLandingCell()
+        {
+            DropPreviewView preview = CreatePreview();
+            BoardPosition landing = new BoardPosition(5, 3);
+
+            preview.Show(_board.Layout, landing, true, new TileValue(16), true);
+
+            Assert.IsTrue(preview.IsLandingGhostVisible);
+            Assert.AreEqual(_board.Layout.GetLocalPosition(landing), preview.LandingGhost.anchoredPosition);
+            Assert.AreEqual(_board.Layout.CellSize, preview.LandingGhost.sizeDelta);
+        }
+
+        [Test]
+        public void DropPreview_IdleStateKeepsStagingTileButHidesLandingGhost()
+        {
+            DropPreviewView preview = CreatePreview();
+
+            preview.Show(_board.Layout, new BoardPosition(7, 2), true, new TileValue(8), false);
+
+            Assert.IsTrue(preview.IsVisible);
+            Assert.IsFalse(preview.IsLandingGhostVisible);
+        }
+
+        [Test]
         public void DropPreview_ShowInvalidTracksValidity()
         {
             DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(0, 2), false);
             Assert.IsFalse(preview.IsValid);
+            Assert.IsFalse(preview.IsLandingGhostVisible);
+        }
+
+        [UnityTest]
+        public IEnumerator DropPreview_InvalidFeedbackNeverChangesStagingY()
+        {
+            DropPreviewView preview = CreatePreview();
+            preview.Show(_board.Layout, new BoardPosition(0, 2), false);
+            float expectedY = preview.RectTransform.anchoredPosition.y;
+            preview.PlayInvalidFeedback();
+            for (int frame = 0; frame < 12; frame++)
+            {
+                yield return null;
+                Assert.AreEqual(expectedY, preview.RectTransform.anchoredPosition.y, 0.0001f);
+            }
+        }
+
+        [Test]
+        public void TileView_FlatStyleHasNoHighlightOrTopEdgeChildren()
+        {
+            TileView view = _pool.Rent(_board.StaticTileLayer);
+            Assert.IsNull(view.transform.Find("Highlight"));
+            Assert.IsNull(view.transform.Find("TopEdge"));
+            Assert.IsFalse(view.UsesCustomMaterial);
+        }
+
+        [UnityTest]
+        public IEnumerator AudioService_UsesFixedPoolWithoutAddingSourcesPerPlay()
+        {
+            GameObject audioRoot = new GameObject("AudioFixture");
+            AudioConfig config = ScriptableObject.CreateInstance<AudioConfig>();
+            AudioClip clip = AudioClip.Create("TestSfx", 2205, 1, 22050, false);
+            config.ApplyDefaults();
+            config.SetClip(SfxCue.UiPress, clip);
+            AudioSource[] sources = new AudioSource[3];
+            for (int i = 0; i < sources.Length; i++)
+                sources[i] = audioRoot.AddComponent<AudioSource>();
+            AudioService service = audioRoot.AddComponent<AudioService>();
+            service.Configure(config, sources, null);
+
+            for (int i = 0; i < 12; i++) Assert.IsTrue(service.Play(SfxCue.UiPress));
+            yield return null;
+
+            Assert.AreEqual(3, service.VoiceCount);
+            Assert.AreEqual(3, audioRoot.GetComponents<AudioSource>().Length);
+            Assert.AreEqual(12, service.PlayRequestCount);
+            Object.DestroyImmediate(audioRoot);
+            Object.DestroyImmediate(config);
+            Object.DestroyImmediate(clip);
         }
 
         [Test]
@@ -223,10 +316,37 @@ namespace NumberDrop.Tests.PlayMode
             Assert.Less(_board.Layout.CellSize.x, before.x);
         }
 
+        [Test]
+        public void BoardDividers_AlignWithCalculatedColumnBoundaries()
+        {
+            Assert.AreEqual(GameRules.DefaultColumns - 1, _board.ColumnDividerCount);
+            Transform grid = _board.BoardVisualRoot.Find("Grid");
+            for (int divider = 0; divider < GameRules.DefaultColumns - 1; divider++)
+            {
+                RectTransform line = grid.Find("Divider_" + divider) as RectTransform;
+                Assert.IsNotNull(line);
+                Assert.AreEqual(
+                    _board.Layout.GetColumnBoundaryX(divider + 1),
+                    line.anchoredPosition.x,
+                    0.0001f);
+            }
+        }
+
         private DropPreviewView CreatePreview()
         {
-            GameObject go = CreateRect("PreviewView", _root.transform); Image image = go.AddComponent<Image>(); DropPreviewView preview = go.AddComponent<DropPreviewView>();
-            preview.Configure(go.GetComponent<RectTransform>(), image); return preview;
+            GameObject go = CreateRect("PreviewView", _root.transform);
+            Image image = go.AddComponent<Image>();
+            DropPreviewView preview = go.AddComponent<DropPreviewView>();
+            preview.Configure(go.GetComponent<RectTransform>(), image);
+
+            GameObject ghostObject = CreateRect("LandingGhost", _root.transform);
+            Image ghostImage = ghostObject.AddComponent<Image>();
+            TMP_Text ghostLabel = CreateRect("ValueLabel", ghostObject.transform).AddComponent<TextMeshProUGUI>();
+            preview.ConfigureLandingGhost(
+                ghostObject.GetComponent<RectTransform>(),
+                ghostImage,
+                ghostLabel);
+            return preview;
         }
 
         private static BoardState BoardWith(params TileState[] tiles)

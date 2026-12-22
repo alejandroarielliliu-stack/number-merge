@@ -62,5 +62,16 @@ namespace NumberDrop.Presentation
                    (mantissaFraction.Length == 0 ? string.Empty : "." + mantissaFraction) +
                    "e" + (digits.Length - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
+
+        public static string FormatScore(System.Numerics.BigInteger value)
+        {
+            if (value.Sign < 0) return "-" + FormatScore(System.Numerics.BigInteger.Abs(value));
+            string digits = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (digits.Length <= 6)
+            {
+                return value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            }
+            return Format(value);
+        }
     }
 }

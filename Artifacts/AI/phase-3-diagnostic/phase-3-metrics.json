@@ -1,0 +1,1451 @@
+{
+  "phase": 3,
+  "phase_4_started": false,
+  "summaries": {
+    "PPO-8M": {
+      "games": 200,
+      "turn_rows": 41011,
+      "score_mean": 7084.35,
+      "score_median": 6405.0,
+      "score_stdev": 4329.586923964087,
+      "score_p10": 2553.9,
+      "score_p25": 3983.75,
+      "score_p75": 8753.0,
+      "score_p90": 11416.2,
+      "turns_mean": 205.055,
+      "maximum_mean": 489.6,
+      "reached_512": 0.575,
+      "reached_1024": 0.165,
+      "reached_2048": 0.015,
+      "decision_ms_mean": 0.1551567676964717,
+      "decision_ms_p90": 0.2037,
+      "decision_ms_p99": 0.2911,
+      "action_distribution": [
+        0.07054204969398455,
+        0.2701714174245934,
+        0.26509960742239885,
+        0.2745361000707127,
+        0.11965082538831046
+      ]
+    },
+    "PPO-10M": {
+      "games": 200,
+      "turn_rows": 42061,
+      "score_mean": 7130.98,
+      "score_median": 6036.0,
+      "score_stdev": 4007.201921014075,
+      "score_p10": 3074.9,
+      "score_p25": 4167.75,
+      "score_p75": 9111.25,
+      "score_p90": 12902.199999999999,
+      "turns_mean": 210.305,
+      "maximum_mean": 489.6,
+      "reached_512": 0.605,
+      "reached_1024": 0.155,
+      "reached_2048": 0.005,
+      "decision_ms_mean": 0.1526853141865386,
+      "decision_ms_p90": 0.194,
+      "decision_ms_p99": 0.2783,
+      "action_distribution": [
+        0.06920900596752336,
+        0.2541309051140011,
+        0.2742920995696726,
+        0.27638429899431777,
+        0.12598369035448514
+      ]
+    },
+    "Heurístico": {
+      "games": 200,
+      "turn_rows": 111761,
+      "score_mean": 29043.885,
+      "score_median": 25907.0,
+      "score_stdev": 14560.329752249647,
+      "score_p10": 14475.400000000001,
+      "score_p25": 18355.5,
+      "score_p75": 35448.0,
+      "score_p90": 46534.59999999999,
+      "turns_mean": 558.805,
+      "maximum_mean": 1322.24,
+      "reached_512": 0.995,
+      "reached_1024": 0.815,
+      "reached_2048": 0.295,
+      "decision_ms_mean": 0.002408417068565958,
+      "decision_ms_p90": 0.0025,
+      "decision_ms_p99": 0.0038,
+      "action_distribution": [
+        0.16600603072628198,
+        0.22149050205348914,
+        0.25052567532502396,
+        0.20371149148629666,
+        0.1582663004089083
+      ]
+    },
+    "Aleatorio": {
+      "games": 200,
+      "turn_rows": 23699,
+      "score_mean": 2195.07,
+      "score_median": 1839.5,
+      "score_stdev": 1392.6438559977355,
+      "score_p10": 804.0,
+      "score_p25": 1145.5,
+      "score_p75": 3009.0,
+      "score_p90": 3926.9,
+      "turns_mean": 118.495,
+      "maximum_mean": 189.12,
+      "reached_512": 0.08,
+      "reached_1024": 0.005,
+      "reached_2048": 0.0,
+      "decision_ms_mean": 0.0003162285328494873,
+      "decision_ms_p90": 0.0005,
+      "decision_ms_p99": 0.0008,
+      "action_distribution": [
+        0.1795434406515043,
+        0.2068019747668678,
+        0.21616945862694628,
+        0.2081944385839065,
+        0.18929068737077515
+      ]
+    }
+  },
+  "validation": {
+    "PPO-8M": {
+      "completed_games": 200,
+      "archive_mismatch_count": 0,
+      "archive_mismatch_examples": [],
+      "invalid_action_count": 0,
+      "malformed_probability_count": 0,
+      "maximum_invalid_probability": 0.0
+    },
+    "PPO-10M": {
+      "completed_games": 200,
+      "archive_mismatch_count": 0,
+      "archive_mismatch_examples": [],
+      "invalid_action_count": 0,
+      "malformed_probability_count": 0,
+      "maximum_invalid_probability": 0.0
+    },
+    "Heurístico": {
+      "completed_games": 200,
+      "archive_mismatch_count": 0,
+      "archive_mismatch_examples": [],
+      "invalid_action_count": 0,
+      "malformed_probability_count": 0,
+      "maximum_invalid_probability": 0.0
+    },
+    "Aleatorio": {
+      "completed_games": 200,
+      "archive_mismatch_count": 0,
+      "archive_mismatch_examples": [],
+      "invalid_action_count": 0,
+      "malformed_probability_count": 0,
+      "maximum_invalid_probability": 0.0
+    }
+  },
+  "paired_comparisons": {
+    "PPO-10M_vs_Aleatorio": {
+      "paired_seed_count": 200,
+      "mean_difference": 4935.91,
+      "ci95_low": 4349.434,
+      "ci95_high": 5535.8658749999995
+    },
+    "PPO-10M_vs_PPO-8M": {
+      "paired_seed_count": 200,
+      "mean_difference": 46.63,
+      "ci95_low": -693.5409999999999,
+      "ci95_high": 789.4144999999996
+    },
+    "PPO-10M_vs_Heurístico": {
+      "paired_seed_count": 200,
+      "mean_difference": -21912.905,
+      "ci95_low": -24033.608999999997,
+      "ci95_high": -19884.629625
+    }
+  },
+  "ppo10_behavior": {
+    "heuristic_agreement": 0.29381136920187345,
+    "safest_agreement": 0.2734599747985069,
+    "best_immediate_agreement": 0.3068876156059057,
+    "best_cascade_agreement": 0.3071253655405245,
+    "probability_rows": 42061,
+    "high_confidence_rate": 0.6567128694039609,
+    "stages": {
+      "temprana": {
+        "turns": 10000,
+        "heuristic_agreement": 0.2409,
+        "safest_agreement": 0.2522,
+        "mean_entropy": 0.31993153587222956,
+        "mean_confidence": 0.8607165909000017
+      },
+      "media": {
+        "turns": 19557,
+        "heuristic_agreement": 0.2732525438461932,
+        "safest_agreement": 0.2500383494400982,
+        "mean_entropy": 0.2534546239356081,
+        "mean_confidence": 0.8938322947793605
+      },
+      "tardía": {
+        "turns": 12504,
+        "heuristic_agreement": 0.3682821497120921,
+        "safest_agreement": 0.3270953294945617,
+        "mean_entropy": 0.21724894521683316,
+        "mean_confidence": 0.9094152999839977
+      }
+    },
+    "mirror_by_stage": {
+      "temprana": {
+        "probes": 1800,
+        "matches": 853,
+        "match_rate": 0.4738888888888889
+      },
+      "media": {
+        "probes": 1969,
+        "matches": 871,
+        "match_rate": 0.4423565261554088
+      },
+      "tardía": {
+        "probes": 801,
+        "matches": 390,
+        "match_rate": 0.4868913857677903
+      }
+    },
+    "next_block_proxy": {
+      "eligible_exact_board_current_groups": 119,
+      "states_in_groups": 1048,
+      "invariant_action_groups": 92,
+      "invariant_action_rate": 0.773109243697479,
+      "first_turn_actions_by_current_and_next": {
+        "2": {
+          "4": {
+            "1": 23
+          },
+          "2": {
+            "1": 26
+          },
+          "16": {
+            "1": 6
+          },
+          "8": {
+            "1": 18
+          },
+          "32": {
+            "1": 3
+          }
+        },
+        "4": {
+          "8": {
+            "2": 19
+          },
+          "4": {
+            "2": 13
+          },
+          "2": {
+            "2": 23
+          },
+          "16": {
+            "2": 3
+          },
+          "32": {
+            "1": 4
+          }
+        },
+        "8": {
+          "2": {
+            "2": 16
+          },
+          "32": {
+            "2": 4
+          },
+          "8": {
+            "2": 4
+          },
+          "4": {
+            "2": 11
+          },
+          "16": {
+            "2": 1
+          }
+        },
+        "32": {
+          "2": {
+            "2": 3
+          },
+          "4": {
+            "2": 2
+          },
+          "16": {
+            "2": 1
+          },
+          "8": {
+            "2": 2
+          }
+        },
+        "16": {
+          "2": {
+            "2": 8
+          },
+          "16": {
+            "2": 1
+          },
+          "4": {
+            "2": 3
+          },
+          "32": {
+            "2": 1
+          },
+          "8": {
+            "2": 5
+          }
+        }
+      }
+    },
+    "episode_score_vs_heuristic_agreement_pearson": -0.1626242522758992
+  },
+  "ppo10_error_frequencies": {
+    "ignora_pareja_o_grupo_util": {
+      "count": 15087,
+      "rate_per_turn": 0.35869332635933526
+    },
+    "no_prepara_o_desperdicia_cascada": {
+      "count": 9191,
+      "rate_per_turn": 0.21851596490810965
+    },
+    "desperdicia_fusion_disponible": {
+      "count": 11657,
+      "rate_per_turn": 0.27714509878509785
+    },
+    "crea_desniveles_peligrosos": {
+      "count": 3824,
+      "rate_per_turn": 0.09091557499821687
+    },
+    "prioriza_score_inmediato": {
+      "count": 3212,
+      "rate_per_turn": 0.07636527899954827
+    },
+    "llena_columna_demasiado_pronto": {
+      "count": 1230,
+      "rate_per_turn": 0.02924324195810846
+    },
+    "deja_pocas_columnas_legales": {
+      "count": 1766,
+      "rate_per_turn": 0.041986638453674424
+    },
+    "aisla_bloque_grande_nuevo": {
+      "count": 310,
+      "rate_per_turn": 0.007370247973181808
+    },
+    "pierde_con_alternativa_mas_segura": {
+      "count": 163,
+      "rate_per_turn": 0.003875323934285918
+    }
+  },
+  "ppo10_top_error_examples": {
+    "ignora_pareja_o_grupo_util": [
+      {
+        "category": "ignora_pareja_o_grupo_util",
+        "severity": 8376,
+        "seed": "100079",
+        "turn": 228,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "score elegido 32; mejor inmediato 8408",
+        "board_before": "0|8|16|32|0|0|16|64|16|0|4|32|16|4|0|32|256|64|8|0|4|8|32|16|0|8|32|512|8|4|32|64|128|64|32|64|2|64|128|64"
+      },
+      {
+        "category": "ignora_pareja_o_grupo_util",
+        "severity": 5936,
+        "seed": "100118",
+        "turn": 269,
+        "current_block": "4",
+        "next_block": "2",
+        "action": 2,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "score elegido 0; mejor inmediato 5936",
+        "board_before": "0|8|0|4|0|8|32|0|8|0|32|4|128|32|0|4|128|32|4|0|64|2|512|32|4|4|32|256|128|64|128|4|512|32|16|2|8|64|2|128"
+      },
+      {
+        "category": "ignora_pareja_o_grupo_util",
+        "severity": 5797,
+        "seed": "100073",
+        "turn": 144,
+        "current_block": "8",
+        "next_block": "2",
+        "action": 1,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "score elegido 0; mejor inmediato 5797",
+        "board_before": "0|0|32|0|0|0|0|16|0|0|0|2|4|0|0|0|64|2|0|0|0|2|64|4|0|0|32|4|64|0|0|512|128|2|0|0|8|256|16|0"
+      },
+      {
+        "category": "ignora_pareja_o_grupo_util",
+        "severity": 5420,
+        "seed": "100083",
+        "turn": 134,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 4,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "score elegido 4; mejor inmediato 5424",
+        "board_before": "0|4|8|2|0|0|2|4|32|0|0|16|128|8|0|0|2|8|16|0|4|16|32|8|0|32|2|128|512|2|16|32|8|4|8|4|2|128|2|16"
+      },
+      {
+        "category": "ignora_pareja_o_grupo_util",
+        "severity": 5268,
+        "seed": "100110",
+        "turn": 296,
+        "current_block": "2",
+        "next_block": "32",
+        "action": 4,
+        "heuristic_action": 3,
+        "safest_action": 3,
+        "best_immediate_score_action": 3,
+        "best_cascade_action": 3,
+        "details": "score elegido 4; mejor inmediato 5272",
+        "board_before": "4|8|16|0|0|2|16|64|0|2|128|64|128|2|8|32|128|32|8|16|4|512|8|256|2|64|2|16|128|8|2|128|512|64|16|16|2|64|256|64"
+      }
+    ],
+    "no_prepara_o_desperdicia_cascada": [
+      {
+        "category": "no_prepara_o_desperdicia_cascada",
+        "severity": 11,
+        "seed": "100079",
+        "turn": 228,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "oleadas elegidas 1; alternativa 12",
+        "board_before": "0|8|16|32|0|0|16|64|16|0|4|32|16|4|0|32|256|64|8|0|4|8|32|16|0|8|32|512|8|4|32|64|128|64|32|64|2|64|128|64"
+      },
+      {
+        "category": "no_prepara_o_desperdicia_cascada",
+        "severity": 11,
+        "seed": "100083",
+        "turn": 134,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 4,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "oleadas elegidas 1; alternativa 12",
+        "board_before": "0|4|8|2|0|0|2|4|32|0|0|16|128|8|0|0|2|8|16|0|4|16|32|8|0|32|2|128|512|2|16|32|8|4|8|4|2|128|2|16"
+      },
+      {
+        "category": "no_prepara_o_desperdicia_cascada",
+        "severity": 10,
+        "seed": "100191",
+        "turn": 110,
+        "current_block": "16",
+        "next_block": "8",
+        "action": 2,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "oleadas elegidas 2; alternativa 12",
+        "board_before": "0|8|0|0|0|0|16|0|0|0|0|2|32|0|0|2|8|256|0|0|4|32|16|4|0|32|64|32|16|0|16|2|64|4|32|8|64|16|8|4"
+      },
+      {
+        "category": "no_prepara_o_desperdicia_cascada",
+        "severity": 10,
+        "seed": "100014",
+        "turn": 102,
+        "current_block": "4",
+        "next_block": "8",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "oleadas elegidas 0; alternativa 10",
+        "board_before": "0|4|0|0|0|0|16|8|2|0|0|32|16|4|0|0|2|32|8|0|0|4|128|2|0|4|16|64|128|0|16|2|16|8|2|4|16|32|64|8"
+      },
+      {
+        "category": "no_prepara_o_desperdicia_cascada",
+        "severity": 10,
+        "seed": "100149",
+        "turn": 79,
+        "current_block": "4",
+        "next_block": "16",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 2,
+        "best_immediate_score_action": 2,
+        "best_cascade_action": 2,
+        "details": "oleadas elegidas 0; alternativa 10",
+        "board_before": "0|8|0|0|0|0|2|4|0|0|0|16|8|0|0|0|2|32|0|0|0|4|16|0|0|0|2|64|0|0|4|8|128|0|0|64|4|256|8|32"
+      }
+    ],
+    "desperdicia_fusion_disponible": [
+      {
+        "category": "desperdicia_fusion_disponible",
+        "severity": 5936,
+        "seed": "100118",
+        "turn": 269,
+        "current_block": "4",
+        "next_block": "2",
+        "action": 2,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "score elegido 0; otra columna daba 5936",
+        "board_before": "0|8|0|4|0|8|32|0|8|0|32|4|128|32|0|4|128|32|4|0|64|2|512|32|4|4|32|256|128|64|128|4|512|32|16|2|8|64|2|128"
+      },
+      {
+        "category": "desperdicia_fusion_disponible",
+        "severity": 5797,
+        "seed": "100073",
+        "turn": 144,
+        "current_block": "8",
+        "next_block": "2",
+        "action": 1,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "score elegido 0; otra columna daba 5797",
+        "board_before": "0|0|32|0|0|0|0|16|0|0|0|2|4|0|0|0|64|2|0|0|0|2|64|4|0|0|32|4|64|0|0|512|128|2|0|0|8|256|16|0"
+      },
+      {
+        "category": "desperdicia_fusion_disponible",
+        "severity": 5263,
+        "seed": "100083",
+        "turn": 137,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "score elegido 0; otra columna daba 5263",
+        "board_before": "0|4|8|2|0|0|2|4|32|0|0|16|128|8|0|0|2|8|16|0|4|16|32|8|0|32|2|128|512|0|16|32|8|4|0|4|2|128|2|32"
+      },
+      {
+        "category": "desperdicia_fusion_disponible",
+        "severity": 5263,
+        "seed": "100083",
+        "turn": 135,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "score elegido 0; otra columna daba 5263",
+        "board_before": "0|4|8|2|0|0|2|4|32|0|0|16|128|8|0|0|2|8|16|0|4|16|32|8|0|32|2|128|512|4|16|32|8|4|8|4|2|128|2|16"
+      },
+      {
+        "category": "desperdicia_fusion_disponible",
+        "severity": 4568,
+        "seed": "100075",
+        "turn": 169,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 3,
+        "heuristic_action": 4,
+        "safest_action": 2,
+        "best_immediate_score_action": 2,
+        "best_cascade_action": 2,
+        "details": "score elegido 0; otra columna daba 4568",
+        "board_before": "8|4|0|0|0|16|2|0|0|0|4|16|4|0|0|8|2|16|0|0|2|32|64|0|0|4|16|128|16|0|32|64|256|64|2|4|16|512|128|16"
+      }
+    ],
+    "crea_desniveles_peligrosos": [
+      {
+        "category": "crea_desniveles_peligrosos",
+        "severity": 6,
+        "seed": "100097",
+        "turn": 277,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "rango elegido 6; mínimo alternativo 0",
+        "board_before": "0|4|0|0|0|0|16|8|0|0|0|2|16|0|0|0|4|8|4|0|0|32|64|16|0|0|2|32|64|8|16|64|1024|8|64|128|512|4|256|32"
+      },
+      {
+        "category": "crea_desniveles_peligrosos",
+        "severity": 6,
+        "seed": "100084",
+        "turn": 42,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 2,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "rango elegido 8; mínimo alternativo 2",
+        "board_before": "0|4|0|0|0|0|8|16|0|0|0|2|8|0|0|0|32|16|0|0|0|2|64|0|0|0|4|8|0|0|0|8|64|0|0|0|16|8|4|0"
+      },
+      {
+        "category": "crea_desniveles_peligrosos",
+        "severity": 5,
+        "seed": "100118",
+        "turn": 373,
+        "current_block": "4",
+        "next_block": "32",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "rango elegido 5; mínimo alternativo 0",
+        "board_before": "0|4|0|0|0|4|64|32|16|4|32|128|256|64|8|4|2|512|256|16|64|4|32|8|32|4|32|2|2048|64|128|4|16|32|16|2|8|64|2|128"
+      },
+      {
+        "category": "crea_desniveles_peligrosos",
+        "severity": 5,
+        "seed": "100097",
+        "turn": 275,
+        "current_block": "2",
+        "next_block": "8",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "rango elegido 6; mínimo alternativo 1",
+        "board_before": "0|4|0|0|0|0|16|0|0|0|0|2|16|0|0|0|4|8|2|0|0|32|64|16|0|0|2|32|64|8|16|64|1024|8|64|128|512|4|256|32"
+      },
+      {
+        "category": "crea_desniveles_peligrosos",
+        "severity": 5,
+        "seed": "100097",
+        "turn": 274,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "rango elegido 6; mínimo alternativo 1",
+        "board_before": "0|4|0|0|0|0|16|0|0|0|0|2|16|0|0|0|4|8|0|0|0|32|64|16|0|0|2|32|64|8|16|64|1024|8|64|128|512|4|256|32"
+      }
+    ],
+    "prioriza_score_inmediato": [
+      {
+        "category": "prioriza_score_inmediato",
+        "severity": 3440,
+        "seed": "100073",
+        "turn": 228,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 0,
+        "safest_action": 4,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "gana 2440, pero deja 4 columnas frente a 5",
+        "board_before": "0|0|0|2|0|0|0|8|4|0|0|16|2|32|0|0|32|4|2|0|0|64|256|4|0|0|2|32|2|0|2|64|128|1024|2|16|512|256|16|8"
+      },
+      {
+        "category": "prioriza_score_inmediato",
+        "severity": 3230,
+        "seed": "100189",
+        "turn": 148,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 4,
+        "safest_action": 0,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "gana 3230, pero deja 5 columnas frente a 5",
+        "board_before": "0|16|64|0|0|0|4|16|0|0|0|2|64|8|0|8|128|256|32|0|2|4|32|4|2|8|256|64|16|8|2|64|128|64|4|8|2|64|32|8"
+      },
+      {
+        "category": "prioriza_score_inmediato",
+        "severity": 2776,
+        "seed": "100089",
+        "turn": 181,
+        "current_block": "16",
+        "next_block": "2",
+        "action": 2,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 2,
+        "best_cascade_action": 2,
+        "details": "gana 1776, pero deja 4 columnas frente a 5",
+        "board_before": "0|8|0|0|0|0|4|16|0|0|0|2|32|0|0|0|256|64|2|0|0|2|128|64|0|0|16|256|4|0|2|64|128|32|4|16|8|16|4|8"
+      },
+      {
+        "category": "prioriza_score_inmediato",
+        "severity": 2678,
+        "seed": "100180",
+        "turn": 155,
+        "current_block": "2",
+        "next_block": "64",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "gana 1678, pero deja 4 columnas frente a 5",
+        "board_before": "0|32|64|4|0|0|16|32|8|0|0|4|128|4|0|0|8|16|2|0|0|4|64|32|0|0|256|32|4|2|0|2|256|32|128|128|8|32|64|16"
+      },
+      {
+        "category": "prioriza_score_inmediato",
+        "severity": 2620,
+        "seed": "100092",
+        "turn": 196,
+        "current_block": "4",
+        "next_block": "8",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 3,
+        "best_cascade_action": 3,
+        "details": "gana 2620, pero deja 5 columnas frente a 5",
+        "board_before": "0|0|0|0|0|0|0|16|0|0|0|128|8|4|0|0|256|64|16|0|0|4|256|64|4|16|64|16|256|32|32|128|64|16|4|16|2|32|128|8"
+      }
+    ],
+    "llena_columna_demasiado_pronto": [
+      {
+        "category": "llena_columna_demasiado_pronto",
+        "severity": 6,
+        "seed": "100084",
+        "turn": 42,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 2,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "altura elegida 8; alternativa 2",
+        "board_before": "0|4|0|0|0|0|8|16|0|0|0|2|8|0|0|0|32|16|0|0|0|2|64|0|0|0|4|8|0|0|0|8|64|0|0|0|16|8|4|0"
+      },
+      {
+        "category": "llena_columna_demasiado_pronto",
+        "severity": 5,
+        "seed": "100097",
+        "turn": 277,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 3,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "altura elegida 8; alternativa 3",
+        "board_before": "0|4|0|0|0|0|16|8|0|0|0|2|16|0|0|0|4|8|4|0|0|32|64|16|0|0|2|32|64|8|16|64|1024|8|64|128|512|4|256|32"
+      },
+      {
+        "category": "llena_columna_demasiado_pronto",
+        "severity": 5,
+        "seed": "100120",
+        "turn": 104,
+        "current_block": "2",
+        "next_block": "128",
+        "action": 1,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "altura elegida 8; alternativa 3",
+        "board_before": "0|0|0|0|0|0|8|0|0|0|0|4|0|0|0|0|2|0|0|0|8|32|0|0|0|32|2|16|0|0|2|16|8|4|0|4|128|512|128|4"
+      },
+      {
+        "category": "llena_columna_demasiado_pronto",
+        "severity": 5,
+        "seed": "100191",
+        "turn": 86,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "altura elegida 8; alternativa 3",
+        "board_before": "0|0|0|2|0|0|32|0|4|0|0|4|128|8|0|0|16|8|16|0|0|2|16|2|0|32|64|32|8|2|16|2|64|4|8|8|64|16|8|4"
+      },
+      {
+        "category": "llena_columna_demasiado_pronto",
+        "severity": 5,
+        "seed": "100191",
+        "turn": 85,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 3,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "altura elegida 8; alternativa 3",
+        "board_before": "0|0|0|0|0|0|32|0|4|0|0|4|128|8|0|0|16|8|16|0|0|2|16|2|0|32|64|32|8|2|16|2|64|4|8|8|64|16|8|4"
+      }
+    ],
+    "deja_pocas_columnas_legales": [
+      {
+        "category": "deja_pocas_columnas_legales",
+        "severity": 4,
+        "seed": "100128",
+        "turn": 395,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "deja 1 columnas; alternativa conservaba 5",
+        "board_before": "0|8|16|4|0|0|4|64|16|4|0|128|8|32|8|0|2|128|4|16|8|64|32|128|64|16|128|256|32|4|128|64|1024|256|16|16|2|4|16|128"
+      },
+      {
+        "category": "deja_pocas_columnas_legales",
+        "severity": 4,
+        "seed": "100155",
+        "turn": 214,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "deja 1 columnas; alternativa conservaba 5",
+        "board_before": "0|8|32|4|0|0|32|64|16|8|0|64|4|32|4|0|2|32|4|64|2|8|1024|128|4|64|2|16|4|8|32|8|32|128|4|2|32|4|8|16"
+      },
+      {
+        "category": "deja_pocas_columnas_legales",
+        "severity": 4,
+        "seed": "100107",
+        "turn": 210,
+        "current_block": "4",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "deja 1 columnas; alternativa conservaba 5",
+        "board_before": "0|16|4|16|0|8|32|8|4|0|4|8|4|2|0|8|32|128|4|0|32|8|64|8|4|8|128|512|16|8|16|64|32|4|16|64|2|128|8|64"
+      },
+      {
+        "category": "deja_pocas_columnas_legales",
+        "severity": 4,
+        "seed": "100132",
+        "turn": 210,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "deja 1 columnas; alternativa conservaba 5",
+        "board_before": "0|32|16|4|0|32|4|64|16|0|4|2|128|4|8|16|128|32|8|16|8|2|128|16|8|64|16|512|2|32|4|2|128|32|4|16|64|32|64|8"
+      },
+      {
+        "category": "deja_pocas_columnas_legales",
+        "severity": 4,
+        "seed": "100120",
+        "turn": 168,
+        "current_block": "128",
+        "next_block": "4",
+        "action": 3,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "deja 1 columnas; alternativa conservaba 5",
+        "board_before": "4|16|8|0|0|16|4|16|4|0|32|16|64|2|0|128|4|8|4|0|4|16|64|128|0|8|4|16|4|8|32|64|128|64|4|8|128|512|128|8"
+      }
+    ],
+    "aisla_bloque_grande_nuevo": [
+      {
+        "category": "aisla_bloque_grande_nuevo",
+        "severity": 11.0,
+        "seed": "100118",
+        "turn": 272,
+        "current_block": "2",
+        "next_block": "2",
+        "action": 4,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "nuevo máximo 2048 queda sin pareja adyacente",
+        "board_before": "0|8|32|4|0|8|32|4|8|0|32|4|128|32|0|4|128|32|4|2|64|2|512|32|4|4|32|256|128|64|128|4|512|32|16|2|8|64|2|128"
+      },
+      {
+        "category": "aisla_bloque_grande_nuevo",
+        "severity": 10.0,
+        "seed": "100018",
+        "turn": 303,
+        "current_block": "4",
+        "next_block": "8",
+        "action": 3,
+        "heuristic_action": 3,
+        "safest_action": 3,
+        "best_immediate_score_action": 3,
+        "best_cascade_action": 3,
+        "details": "nuevo máximo 1024 queda sin pareja adyacente",
+        "board_before": "0|8|16|0|0|0|16|32|0|0|0|8|64|0|0|4|256|32|0|0|16|2|256|4|0|64|256|16|8|0|32|2|256|2|0|4|8|512|32|256"
+      },
+      {
+        "category": "aisla_bloque_grande_nuevo",
+        "severity": 10.0,
+        "seed": "100071",
+        "turn": 282,
+        "current_block": "4",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "nuevo máximo 1024 queda sin pareja adyacente",
+        "board_before": "0|8|16|4|0|0|256|32|16|0|4|8|64|32|4|8|32|16|128|8|32|256|4|16|64|16|512|32|4|16|32|2|512|2|128|128|64|32|256|16"
+      },
+      {
+        "category": "aisla_bloque_grande_nuevo",
+        "severity": 10.0,
+        "seed": "100089",
+        "turn": 279,
+        "current_block": "4",
+        "next_block": "2",
+        "action": 0,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "nuevo máximo 1024 queda sin pareja adyacente",
+        "board_before": "0|0|8|4|0|0|8|32|8|0|0|512|64|4|0|0|64|512|16|2|4|256|16|2|64|8|16|512|16|4|2|64|128|32|128|16|8|16|4|8"
+      },
+      {
+        "category": "aisla_bloque_grande_nuevo",
+        "severity": 10.0,
+        "seed": "100097",
+        "turn": 249,
+        "current_block": "4",
+        "next_block": "8",
+        "action": 1,
+        "heuristic_action": 1,
+        "safest_action": 1,
+        "best_immediate_score_action": 1,
+        "best_cascade_action": 1,
+        "details": "nuevo máximo 1024 queda sin pareja adyacente",
+        "board_before": "0|0|32|4|0|0|0|16|2|0|0|0|32|64|0|0|0|4|32|2|0|8|128|8|4|0|16|256|16|8|16|32|512|8|64|128|512|4|256|32"
+      }
+    ],
+    "pierde_con_alternativa_mas_segura": [
+      {
+        "category": "pierde_con_alternativa_mas_segura",
+        "severity": 41,
+        "seed": "100128",
+        "turn": 395,
+        "current_block": "2",
+        "next_block": "4",
+        "action": 4,
+        "heuristic_action": 0,
+        "safest_action": 0,
+        "best_immediate_score_action": 0,
+        "best_cascade_action": 0,
+        "details": "últimos 5 turnos: acción 5, segura 1",
+        "board_before": "0|8|16|4|0|0|4|64|16|4|0|128|8|32|8|0|2|128|4|16|8|64|32|128|64|16|128|256|32|4|128|64|1024|256|16|16|2|4|16|128"
+      },
+      {
+        "category": "pierde_con_alternativa_mas_segura",
+        "severity": 41,
+        "seed": "100132",
+        "turn": 210,
+        "current_block": "16",
+        "next_block": "4",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "últimos 5 turnos: acción 1, segura 5",
+        "board_before": "0|32|16|4|0|32|4|64|16|0|4|2|128|4|8|16|128|32|8|16|8|2|128|16|8|64|16|512|2|32|4|2|128|32|4|16|64|32|64|8"
+      },
+      {
+        "category": "pierde_con_alternativa_mas_segura",
+        "severity": 30,
+        "seed": "100152",
+        "turn": 201,
+        "current_block": "16",
+        "next_block": "64",
+        "action": 1,
+        "heuristic_action": 2,
+        "safest_action": 2,
+        "best_immediate_score_action": 2,
+        "best_cascade_action": 2,
+        "details": "últimos 5 turnos: acción 2, segura 3",
+        "board_before": "2|0|0|4|2|8|4|0|16|4|2|128|16|128|8|8|16|256|8|64|16|32|64|16|8|32|4|128|64|32|4|128|16|32|4|128|2|64|128|8"
+      },
+      {
+        "category": "pierde_con_alternativa_mas_segura",
+        "severity": 30,
+        "seed": "100038",
+        "turn": 142,
+        "current_block": "4",
+        "next_block": "32",
+        "action": 0,
+        "heuristic_action": 4,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "últimos 5 turnos: acción 1, segura 5",
+        "board_before": "0|2|8|2|0|2|8|16|8|0|16|4|256|4|0|8|2|16|8|4|2|32|64|4|8|8|2|256|64|4|2|4|128|2|32|32|128|32|4|16"
+      },
+      {
+        "category": "pierde_con_alternativa_mas_segura",
+        "severity": 21,
+        "seed": "100081",
+        "turn": 213,
+        "current_block": "4",
+        "next_block": "2",
+        "action": 2,
+        "heuristic_action": 2,
+        "safest_action": 4,
+        "best_immediate_score_action": 4,
+        "best_cascade_action": 4,
+        "details": "últimos 5 turnos: acción 3, segura 5",
+        "board_before": "0|4|0|32|0|16|64|32|8|4|64|2|64|2|32|2|4|16|8|2|8|256|512|32|8|4|2|8|4|64|16|32|64|16|4|8|16|128|64|8"
+      }
+    ]
+  },
+  "worst_20_vs_heuristic": [
+    {
+      "seed": "100037",
+      "ppo_score": 4921,
+      "heuristic_score": 85954,
+      "score_gap_heuristic_minus_ppo": 81033,
+      "ppo_turns": 182,
+      "heuristic_turns": 1046,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100177",
+      "ppo_score": 6392,
+      "heuristic_score": 80568,
+      "score_gap_heuristic_minus_ppo": 74176,
+      "ppo_turns": 182,
+      "heuristic_turns": 1200,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100064",
+      "ppo_score": 6177,
+      "heuristic_score": 72282,
+      "score_gap_heuristic_minus_ppo": 66105,
+      "ppo_turns": 181,
+      "heuristic_turns": 920,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100079",
+      "ppo_score": 12931,
+      "heuristic_score": 77925,
+      "score_gap_heuristic_minus_ppo": 64994,
+      "ppo_turns": 320,
+      "heuristic_turns": 898,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100062",
+      "ppo_score": 5846,
+      "heuristic_score": 67382,
+      "score_gap_heuristic_minus_ppo": 61536,
+      "ppo_turns": 205,
+      "heuristic_turns": 1000,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100122",
+      "ppo_score": 8030,
+      "heuristic_score": 68626,
+      "score_gap_heuristic_minus_ppo": 60596,
+      "ppo_turns": 211,
+      "heuristic_turns": 963,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100147",
+      "ppo_score": 8312,
+      "heuristic_score": 67460,
+      "score_gap_heuristic_minus_ppo": 59148,
+      "ppo_turns": 244,
+      "heuristic_turns": 862,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100006",
+      "ppo_score": 4961,
+      "heuristic_score": 60983,
+      "score_gap_heuristic_minus_ppo": 56022,
+      "ppo_turns": 207,
+      "heuristic_turns": 949,
+      "ppo_maximum": 256,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100196",
+      "ppo_score": 9954,
+      "heuristic_score": 63741,
+      "score_gap_heuristic_minus_ppo": 53787,
+      "ppo_turns": 270,
+      "heuristic_turns": 974,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100000",
+      "ppo_score": 12948,
+      "heuristic_score": 66072,
+      "score_gap_heuristic_minus_ppo": 53124,
+      "ppo_turns": 249,
+      "heuristic_turns": 823,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100082",
+      "ppo_score": 4554,
+      "heuristic_score": 56317,
+      "score_gap_heuristic_minus_ppo": 51763,
+      "ppo_turns": 168,
+      "heuristic_turns": 740,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100130",
+      "ppo_score": 4007,
+      "heuristic_score": 53440,
+      "score_gap_heuristic_minus_ppo": 49433,
+      "ppo_turns": 156,
+      "heuristic_turns": 898,
+      "ppo_maximum": 256,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100146",
+      "ppo_score": 5889,
+      "heuristic_score": 52830,
+      "score_gap_heuristic_minus_ppo": 46941,
+      "ppo_turns": 192,
+      "heuristic_turns": 881,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100182",
+      "ppo_score": 8081,
+      "heuristic_score": 54418,
+      "score_gap_heuristic_minus_ppo": 46337,
+      "ppo_turns": 211,
+      "heuristic_turns": 683,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100183",
+      "ppo_score": 10531,
+      "heuristic_score": 56511,
+      "score_gap_heuristic_minus_ppo": 45980,
+      "ppo_turns": 286,
+      "heuristic_turns": 888,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100091",
+      "ppo_score": 3796,
+      "heuristic_score": 47480,
+      "score_gap_heuristic_minus_ppo": 43684,
+      "ppo_turns": 152,
+      "heuristic_turns": 769,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 4096
+    },
+    {
+      "seed": "100011",
+      "ppo_score": 2446,
+      "heuristic_score": 46112,
+      "score_gap_heuristic_minus_ppo": 43666,
+      "ppo_turns": 145,
+      "heuristic_turns": 807,
+      "ppo_maximum": 128,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100167",
+      "ppo_score": 10496,
+      "heuristic_score": 53139,
+      "score_gap_heuristic_minus_ppo": 42643,
+      "ppo_turns": 287,
+      "heuristic_turns": 822,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100189",
+      "ppo_score": 10115,
+      "heuristic_score": 51897,
+      "score_gap_heuristic_minus_ppo": 41782,
+      "ppo_turns": 234,
+      "heuristic_turns": 723,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 2048
+    },
+    {
+      "seed": "100075",
+      "ppo_score": 5086,
+      "heuristic_score": 46446,
+      "score_gap_heuristic_minus_ppo": 41360,
+      "ppo_turns": 187,
+      "heuristic_turns": 760,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 1024
+    }
+  ],
+  "positive_or_close_vs_heuristic": [
+    {
+      "seed": "100097",
+      "ppo_score": 24607,
+      "heuristic_score": 15330,
+      "score_gap_heuristic_minus_ppo": -9277,
+      "ppo_turns": 446,
+      "heuristic_turns": 439,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 512
+    },
+    {
+      "seed": "100036",
+      "ppo_score": 12899,
+      "heuristic_score": 13397,
+      "score_gap_heuristic_minus_ppo": 498,
+      "ppo_turns": 262,
+      "heuristic_turns": 395,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 512
+    },
+    {
+      "seed": "100018",
+      "ppo_score": 20772,
+      "heuristic_score": 21330,
+      "score_gap_heuristic_minus_ppo": 558,
+      "ppo_turns": 428,
+      "heuristic_turns": 524,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100128",
+      "ppo_score": 15949,
+      "heuristic_score": 18114,
+      "score_gap_heuristic_minus_ppo": 2165,
+      "ppo_turns": 399,
+      "heuristic_turns": 507,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100179",
+      "ppo_score": 13120,
+      "heuristic_score": 15854,
+      "score_gap_heuristic_minus_ppo": 2734,
+      "ppo_turns": 299,
+      "heuristic_turns": 402,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100073",
+      "ppo_score": 18494,
+      "heuristic_score": 15162,
+      "score_gap_heuristic_minus_ppo": -3332,
+      "ppo_turns": 366,
+      "heuristic_turns": 445,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 512
+    },
+    {
+      "seed": "100055",
+      "ppo_score": 12751,
+      "heuristic_score": 16444,
+      "score_gap_heuristic_minus_ppo": 3693,
+      "ppo_turns": 301,
+      "heuristic_turns": 418,
+      "ppo_maximum": 512,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100059",
+      "ppo_score": 15503,
+      "heuristic_score": 19236,
+      "score_gap_heuristic_minus_ppo": 3733,
+      "ppo_turns": 297,
+      "heuristic_turns": 439,
+      "ppo_maximum": 1024,
+      "heuristic_maximum": 1024
+    },
+    {
+      "seed": "100093",
+      "ppo_score": 2433,
+      "heuristic_score": 6378,
+      "score_gap_heuristic_minus_ppo": 3945,
+      "ppo_turns": 128,
+      "heuristic_turns": 246,
+      "ppo_maximum": 128,
+      "heuristic_maximum": 512
+    }
+  ],
+  "comparison_examples": [
+    {
+      "category": "deja_pocas_columnas_legales",
+      "severity": 4,
+      "seed": "100128",
+      "turn": 395,
+      "current_block": "2",
+      "next_block": "4",
+      "action": 4,
+      "heuristic_action": 0,
+      "safest_action": 0,
+      "best_immediate_score_action": 0,
+      "best_cascade_action": 0,
+      "details": "deja 1 columnas; alternativa conservaba 5",
+      "board_before": "0|8|16|4|0|0|4|64|16|4|0|128|8|32|8|0|2|128|4|16|8|64|32|128|64|16|128|256|32|4|128|64|1024|256|16|16|2|4|16|128"
+    },
+    {
+      "category": "desperdicia_fusion_disponible",
+      "severity": 5936,
+      "seed": "100118",
+      "turn": 269,
+      "current_block": "4",
+      "next_block": "2",
+      "action": 2,
+      "heuristic_action": 4,
+      "safest_action": 4,
+      "best_immediate_score_action": 4,
+      "best_cascade_action": 4,
+      "details": "score elegido 0; otra columna daba 5936",
+      "board_before": "0|8|0|4|0|8|32|0|8|0|32|4|128|32|0|4|128|32|4|0|64|2|512|32|4|4|32|256|128|64|128|4|512|32|16|2|8|64|2|128"
+    },
+    {
+      "category": "no_prepara_o_desperdicia_cascada",
+      "severity": 11,
+      "seed": "100079",
+      "turn": 228,
+      "current_block": "16",
+      "next_block": "4",
+      "action": 0,
+      "heuristic_action": 4,
+      "safest_action": 4,
+      "best_immediate_score_action": 4,
+      "best_cascade_action": 4,
+      "details": "oleadas elegidas 1; alternativa 12",
+      "board_before": "0|8|16|32|0|0|16|64|16|0|4|32|16|4|0|32|256|64|8|0|4|8|32|16|0|8|32|512|8|4|32|64|128|64|32|64|2|64|128|64"
+    },
+    {
+      "category": "llena_columna_demasiado_pronto",
+      "severity": 6,
+      "seed": "100084",
+      "turn": 42,
+      "current_block": "16",
+      "next_block": "4",
+      "action": 2,
+      "heuristic_action": 0,
+      "safest_action": 0,
+      "best_immediate_score_action": 0,
+      "best_cascade_action": 0,
+      "details": "altura elegida 8; alternativa 2",
+      "board_before": "0|4|0|0|0|0|8|16|0|0|0|2|8|0|0|0|32|16|0|0|0|2|64|0|0|0|4|8|0|0|0|8|64|0|0|0|16|8|4|0"
+    },
+    {
+      "category": "pierde_con_alternativa_mas_segura",
+      "severity": 41,
+      "seed": "100128",
+      "turn": 395,
+      "current_block": "2",
+      "next_block": "4",
+      "action": 4,
+      "heuristic_action": 0,
+      "safest_action": 0,
+      "best_immediate_score_action": 0,
+      "best_cascade_action": 0,
+      "details": "últimos 5 turnos: acción 5, segura 1",
+      "board_before": "0|8|16|4|0|0|4|64|16|4|0|128|8|32|8|0|2|128|4|16|8|64|32|128|64|16|128|256|32|4|128|64|1024|256|16|16|2|4|16|128"
+    }
+  ],
+  "mirror_overall": {
+    "probes": 4570,
+    "matches": 2114,
+    "match_rate": 0.462582056892779
+  },
+  "visual_20": {
+    "completed_games": 20,
+    "turn_rows": 4773,
+    "seeds": [
+      "100000",
+      "100006",
+      "100018",
+      "100036",
+      "100037",
+      "100053",
+      "100062",
+      "100064",
+      "100069",
+      "100073",
+      "100079",
+      "100097",
+      "100122",
+      "100128",
+      "100138",
+      "100147",
+      "100161",
+      "100171",
+      "100177",
+      "100196"
+    ],
+    "instant_match_count": 20
+  },
+  "hashes": {
+    "PPO-8M": "2325ABB6384607C366E3E237CE0F25B7AC268EB5934F2C86D56A844F867AE0C0",
+    "PPO-10M": "6B6A6832994D41E17196745258B3795851536A064E4861AE62C5F7C2A53DB519",
+    "Heurístico": "5000B4CB69333EED680548C65F1057593AA7714953975B68DC679F0AD4DFE75A",
+    "Aleatorio": "9ED3DB1BCF6389A794E0DAB44258447DBF1C8B9B0053800F290F059007D809C7",
+    "Visual-20": "E621DBFF1DDB57345ECF163669955C0C51427C19DCE1938C24D11DE8538244ED"
+  },
+  "method": {
+    "bootstrap_samples": 10000,
+    "bootstrap_seed": 20260729,
+    "error_labels_are_one_turn_proxies": true
+  }
+}

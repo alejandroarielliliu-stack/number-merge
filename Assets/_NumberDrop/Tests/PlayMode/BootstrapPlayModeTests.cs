@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using NUnit.Framework;
 using NumberDrop.Application;
+using NumberDrop.Config;
 using NumberDrop.Presentation;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -155,8 +156,94 @@ namespace NumberDrop.Tests.PlayMode
         {
             Assert.That(FindAll<EventSystem>().Length, Is.EqualTo(1));
             Assert.That(FindAll<AudioListener>().Length, Is.EqualTo(1));
+            Assert.That(FindAll<AudioService>().Length, Is.EqualTo(1));
+            Assert.That(FindAll<GameplaySfxController>().Length, Is.EqualTo(1));
+            Assert.That(FindAll<UiSfxController>().Length, Is.EqualTo(1));
             Assert.That(FindAll<SafeAreaController>().Length, Is.EqualTo(1));
             Assert.That(FindAll<ApplicationLifecycleController>().Length, Is.EqualTo(1));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_AudioServiceHasConfiguredEightVoicePool()
+        {
+            AudioService service = FindOne<AudioService>();
+            Assert.That(service.IsConfigured, Is.True);
+            Assert.That(service.VoiceCount, Is.EqualTo(8));
+            Assert.That(FindAll<AudioSource>().Length, Is.EqualTo(8));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_AllSixteenSfxClipsAreAssigned()
+        {
+            AudioConfig config = GameBootstrapper.Instance.Context.Config.Audio;
+            foreach (SfxCue cue in Enum.GetValues(typeof(SfxCue)))
+                Assert.That(config.Clips.Get(cue), Is.Not.Null, "Missing " + cue + ".");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_DropStagingAreaExistsOnceAndSitsAboveBoard()
+        {
+            RectTransform staging = FindNamedTransform("DropStagingArea") as RectTransform;
+            RectTransform board = FindNamedTransform("BoardRoot") as RectTransform;
+            Assert.That(staging, Is.Not.Null);
+            Assert.That(board, Is.Not.Null);
+            Assert.That(staging.anchorMin.y, Is.GreaterThan(board.anchorMax.y));
+            Assert.That(staging.rect.height, Is.GreaterThan(FindOne<DropPreviewView>().RectTransform.rect.height));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_NoTileHierarchyContainsWhiteDecorationObjects()
+        {
+            Transform[] transforms = FindAll<Transform>();
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                Assert.That(transforms[i].name, Is.Not.EqualTo("Highlight"));
+                Assert.That(transforms[i].name, Is.Not.EqualTo("TopEdge"));
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_ValidDropUpdatesNextBeforeAnimationCompletes()
+        {
+            GamePresentationController controller = FindOne<GamePresentationController>();
+            AnimationCoordinator animations = FindOne<AnimationCoordinator>();
+            NextTileView nextView = FindOne<NextTileView>();
+            GameSession session = GameBootstrapper.Instance.Context.Sessions.Session;
+            string previous = nextView.DisplayedValue;
+
+            Assert.That(controller.SubmitDrop(2), Is.True);
+
+            Assert.That(animations.IsAnimating, Is.True);
+            Assert.That(nextView.DisplayedValue,
+                Is.EqualTo(TileValueFormatter.Format(session.Next.Number)));
+            Assert.That(controller.LastNextTransition, Is.Not.Null.And.Not.Empty);
+            Assert.That(controller.LastNextTransition, Does.StartWith(previous + " -> "));
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_DropStartsAtExactReleaseCoordinateAndBlocksSecondDrop()
+        {
+            GamePresentationController controller = FindOne<GamePresentationController>();
+            Assert.That(controller.SubmitDrop(2), Is.True);
+            Assert.That(controller.LastDropStartDifference, Is.LessThan(0.01f));
+            Assert.That(controller.SubmitDrop(3), Is.False);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator V3_UndoButtonNeverUsesLegacyTimesOneLabel()
+        {
+            Transform button = FindNamedTransform("UndoButton");
+            TMPro.TMP_Text label = button.GetComponentInChildren<TMPro.TMP_Text>(true);
+            Assert.That(label, Is.Not.Null);
+            Assert.That(label.text, Does.Not.Contain("×1"));
+            Assert.That(label.text, Does.Not.Contain("x1"));
             yield return null;
         }
 

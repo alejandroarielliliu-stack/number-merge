@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using NumberDrop.Config;
 using NumberDrop.Domain;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NumberDrop.Presentation
 {
@@ -23,12 +25,20 @@ namespace NumberDrop.Presentation
         [SerializeField] private TileVisualCatalog catalog;
         [SerializeField] private BoardConfig config;
         [SerializeField] private RectTransform[] gridCells;
+        [SerializeField] private RectTransform[] columnShades;
+        [SerializeField] private RectTransform[] columnDividers;
+        [SerializeField] private RectTransform dangerGlow;
+        [SerializeField] private Image boardBorderImage;
+        [SerializeField] private Color normalBorderColor = new Color(0.2157f, 0.2314f, 0.2431f, 1f);
+        [SerializeField] private Color dangerBorderColor = new Color(0.56f, 0.235f, 0.205f, 1f);
 
         private readonly Dictionary<long, TileView> _tiles = new Dictionary<long, TileView>(48);
         private readonly HashSet<long> _expected = new HashSet<long>();
         private readonly List<long> _removeBuffer = new List<long>(48);
         private readonly BoardLayout _layout = new BoardLayout();
         private Vector2 _lastSize;
+        private bool _inDanger;
+        private Coroutine _borderRoutine;
 
         public RectTransform BoardRect { get { return boardRect; } }
         public RectTransform BoardVisualRoot { get { return boardVisualRoot; } }
@@ -39,6 +49,7 @@ namespace NumberDrop.Presentation
         public BoardLayout Layout { get { return _layout; } }
         public int VisibleTileCount { get { return _tiles.Count; } }
         public int GridCellCount { get { return gridCells == null ? 0 : gridCells.Length; } }
+        public int ColumnDividerCount { get { return columnDividers == null ? 0 : columnDividers.Length; } }
 
         public void Configure(
             RectTransform rect,
@@ -64,6 +75,52 @@ namespace NumberDrop.Presentation
             catalog = visualCatalog;
             config = boardConfig;
             gridCells = cells;
+        }
+
+        public void ConfigureGridDecorations(
+            RectTransform[] shades,
+            RectTransform[] dividers,
+            RectTransform topDangerGlow,
+            Image borderImage = null)
+        {
+            columnShades = shades;
+            columnDividers = dividers;
+            dangerGlow = topDangerGlow;
+            boardBorderImage = borderImage;
+            if (boardBorderImage != null)
+            {
+                normalBorderColor = boardBorderImage.color;
+            }
+            RefreshLayout(true);
+        }
+
+        public void SetDangerState(bool danger, bool immediate = false)
+        {
+            _inDanger = danger;
+            if (boardBorderImage == null) return;
+            Color target = danger ? dangerBorderColor : normalBorderColor;
+            if (immediate || !isActiveAndEnabled)
+            {
+                if (_borderRoutine != null) { StopCoroutine(_borderRoutine); _borderRoutine = null; }
+                boardBorderImage.color = target;
+                return;
+            }
+            if (_borderRoutine != null) StopCoroutine(_borderRoutine);
+            _borderRoutine = StartCoroutine(AnimateBorderRoutine(target, 0.22f));
+        }
+
+        private IEnumerator AnimateBorderRoutine(Color target, float duration)
+        {
+            Color start = boardBorderImage.color;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                boardBorderImage.color = Color.Lerp(start, target, Mathf.Clamp01(elapsed / duration));
+                yield return null;
+            }
+            boardBorderImage.color = target;
+            _borderRoutine = null;
         }
 
         private void Awake()
@@ -103,6 +160,26 @@ namespace NumberDrop.Presentation
         public Vector2 GetPosition(BoardPosition position)
         {
             return _layout.GetLocalPosition(position);
+        }
+
+        public Vector2 ConvertCenterToAnimatedLayer(RectTransform source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (animatedTileLayer == null)
+                throw new InvalidOperationException("Animated tile layer is not configured.");
+            Vector3 worldCenter = source.TransformPoint(source.rect.center);
+            return animatedTileLayer.InverseTransformPoint(worldCenter);
+        }
+
+        public float ConvertScaleToAnimatedLayer(RectTransform source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            if (animatedTileLayer == null)
+                throw new InvalidOperationException("Animated tile layer is not configured.");
+            float destinationScale = Mathf.Abs(animatedTileLayer.lossyScale.x);
+            return destinationScale <= 0.0001f
+                ? 1f
+                : Mathf.Abs(source.lossyScale.x) / destinationScale;
         }
 
         public TileVisualStyle GetVisualStyle(TileValue value)
@@ -204,21 +281,74 @@ namespace NumberDrop.Presentation
                 foreach (KeyValuePair<long, TileView> entry in _tiles)
                     if (!_expected.Contains(entry.Key)) _removeBuffer.Add(entry.Key);
                 for (int i = 0; i < _removeBuffer.Count; i++) Release(_removeBuffer[i]);
+
+                bool hasTopRowTile = false;
+                for (int i = 0; i < states.Length; i++)
+                {
+                    if (states[i].Position.Row == 0)
+                    {
+                        hasTopRowTile = true;
+                        break;
+                    }
+                }
+                if (hasTopRowTile != _inDanger) SetDangerState(hasTopRowTile, false);
             }
         }
 
         private void LayoutGrid()
         {
-            if (gridCells == null) return;
-            int expected = _layout.Rows * _layout.Columns;
-            int count = Mathf.Min(expected, gridCells.Length);
-            for (int i = 0; i < count; i++)
+            if (gridCells != null)
             {
-                RectTransform cell = gridCells[i];
-                if (cell == null) continue;
-                cell.anchorMin = cell.anchorMax = new Vector2(0.5f, 0.5f);
-                cell.sizeDelta = _layout.CellSize;
-                cell.anchoredPosition = _layout.GetLocalPosition(new BoardPosition(i / _layout.Columns, i % _layout.Columns));
+                int expected = _layout.Rows * _layout.Columns;
+                int count = Mathf.Min(expected, gridCells.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    RectTransform cell = gridCells[i];
+                    if (cell == null) continue;
+                    cell.anchorMin = cell.anchorMax = new Vector2(0.5f, 0.5f);
+                    cell.sizeDelta = _layout.CellSize;
+                    cell.anchoredPosition = _layout.GetLocalPosition(
+                        new BoardPosition(i / _layout.Columns, i % _layout.Columns));
+                }
+            }
+
+            if (columnShades != null)
+            {
+                int count = Mathf.Min(_layout.Columns, columnShades.Length);
+                float stripeWidth = _layout.CellSize.x + _layout.Spacing.x;
+                for (int column = 0; column < count; column++)
+                {
+                    RectTransform shade = columnShades[column];
+                    if (shade == null) continue;
+                    shade.anchorMin = shade.anchorMax = new Vector2(0.5f, 0.5f);
+                    shade.sizeDelta = new Vector2(stripeWidth, _layout.ContentSize.y + 4f);
+                    shade.anchoredPosition = new Vector2(_layout.GetColumnCenterX(column), 0f);
+                }
+            }
+
+            if (columnDividers != null)
+            {
+                int count = Mathf.Min(_layout.Columns - 1, columnDividers.Length);
+                for (int dividerIndex = 0; dividerIndex < count; dividerIndex++)
+                {
+                    RectTransform divider = columnDividers[dividerIndex];
+                    if (divider == null) continue;
+                    divider.anchorMin = divider.anchorMax = new Vector2(0.5f, 0.5f);
+                    divider.sizeDelta = new Vector2(1.25f, Mathf.Max(1f, _layout.ContentSize.y - 2f));
+                    divider.anchoredPosition = new Vector2(
+                        _layout.GetColumnBoundaryX(dividerIndex + 1),
+                        0f);
+                }
+            }
+
+            if (dangerGlow != null)
+            {
+                float height = Mathf.Max(20f, _layout.CellSize.y * 0.85f);
+                dangerGlow.anchorMin = dangerGlow.anchorMax = new Vector2(0.5f, 0.5f);
+                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x + 4f, height);
+                dangerGlow.anchoredPosition = new Vector2(
+                    0f,
+                    _layout.ContentSize.y * 0.5f + 2f - height * 0.5f);
             }
         }
 

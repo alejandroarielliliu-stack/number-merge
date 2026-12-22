@@ -13,8 +13,27 @@ MonoBehaviour:
   m_Name: AudioConfig
   m_EditorClassIdentifier: NumberDrop.Config::NumberDrop.Config.AudioConfig
   musicLoop: {fileID: 0}
-  dropClip: {fileID: 0}
-  mergeClip: {fileID: 0}
-  gameOverClip: {fileID: 0}
+  clips:
+    dropStart: {fileID: 8300000, guid: 64cc4a66e12150a4a908b528cdd1e8f4, type: 3}
+    landing: {fileID: 8300000, guid: 51e9a577d1c0d6c47b08d29a1dc9eb84, type: 3}
+    merge: {fileID: 8300000, guid: 8df8905cc9afc3940b25d96d10e24f61, type: 3}
+    cascade: {fileID: 8300000, guid: 1c4afccdfb2dfb64294a14e74283d1a5, type: 3}
+    mergeBig: {fileID: 8300000, guid: f6137f1b9df520740abf7dd9d469a8e6, type: 3}
+    invalid: {fileID: 8300000, guid: b4e32cef9f92cfc4ba35365388f5714a, type: 3}
+    undo: {fileID: 8300000, guid: a8b3bde58d62add419ec2e3fb2ed1cd4, type: 3}
+    restart: {fileID: 8300000, guid: 49c48eeb5aed4f24794c0c68ae394099, type: 3}
+    gameOver: {fileID: 8300000, guid: 1cfdd32d7356a184ab7512b69e9ce7f2, type: 3}
+    newRecord: {fileID: 8300000, guid: c0f503257d01c7641a413e3ac1669d12, type: 3}
+    uiPress: {fileID: 8300000, guid: 35dbf7fef5e341541aea8d6fca9f6fef, type: 3}
+    overlayOpen: {fileID: 8300000, guid: deac4d39eeba73440af19981f5313b91, type: 3}
+    overlayClose: {fileID: 8300000, guid: 7d60231d13f904340a4a37554e7528c2, type: 3}
+    confirm: {fileID: 8300000, guid: 63ea5af5c7612034f86f9d787f92d8f0, type: 3}
+    cancel: {fileID: 8300000, guid: 2cf17fb3d13dea241898edefab6e826b, type: 3}
+    optionChanged: {fileID: 8300000, guid: e1d35b88e7e92af45950107054c6f6eb, type: 3}
+  voicePoolSize: 8
+  minimumPitch: 0.88
+  maximumPitch: 1.16
+  subtlePitchVariation: 0.012
+  cascadePitchStep: 0.045
   defaultMusicVolume: 0.7
-  defaultEffectsVolume: 1
+  defaultEffectsVolume: 0.82

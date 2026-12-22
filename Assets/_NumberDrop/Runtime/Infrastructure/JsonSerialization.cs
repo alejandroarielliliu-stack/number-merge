@@ -59,7 +59,7 @@ namespace NumberDrop.Infrastructure
     [Serializable]
     public sealed class SaveFileEnvelope
     {
-        public const int CurrentFormatVersion = 1;
+        public const int CurrentFormatVersion = 2;
 
         public int FormatVersion;
         public string WrittenAtUtc;
@@ -101,14 +101,17 @@ namespace NumberDrop.Infrastructure
                 return Fail("Board dimensions must be 5 × 8.", out error);
             if (!EnumName<GameDifficulty>(state.Difficulty) || !EnumName<MergeMode>(state.MergeMode))
                 return Fail("Difficulty or merge mode is invalid.", out error);
-            if (state.UndoUsesRemaining < 0 || state.UndoUsesRemaining > 1)
-                return Fail("Undo count is invalid.", out error);
             if (!TryValidatePlayable(state.Playable, state.Rows, state.Columns, out error)) return false;
-            if (state.Undo != null && state.Undo.HasSnapshot)
+            if (state.UndoHistory == null)
+                return Fail("Undo history is missing.", out error);
+            for (int i = 0; i < state.UndoHistory.Length; i++)
             {
-                if (state.UndoUsesRemaining == 0)
-                    return Fail("Consumed undo cannot retain a snapshot.", out error);
-                if (!TryValidatePlayable(state.Undo.Snapshot, state.Rows, state.Columns, out error)) return false;
+                if (!TryValidatePlayable(state.UndoHistory[i], state.Rows, state.Columns, out error))
+                {
+                    error = "Undo history entry " +
+                        i.ToString(CultureInfo.InvariantCulture) + " is invalid: " + error;
+                    return false;
+                }
             }
 
             if (state.Records == null) return Fail("Records are missing.", out error);

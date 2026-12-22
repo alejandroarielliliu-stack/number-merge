@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "generatedUtc": "2026-10-24T21:20:07.2262164Z",
+  "seedStart": "5000100",
+  "games": 1,
+  "difficulty": "Normal",
+  "validation": {
+    "checkedStates": 100,
+    "hiddenRandomInvariant": true,
+    "authoritativeStateUnchanged": true,
+    "invalidActions": 0
+  },
+  "classic": {
+    "policy": "heuristic",
+    "games": 1,
+    "meanScore": 16100,
+    "medianScore": 16100,
+    "percentile10": 16100,
+    "percentile90": 16100,
+    "meanTurns": 451,
+    "decisionCount": 451,
+    "totalDecisionMilliseconds": 0.4489,
+    "meanDecisionMilliseconds": 0.0009953436807095344
+  },
+  "advanced": {
+    "policy": "advanced-heuristic",
+    "games": 1,
+    "meanScore": 503335,
+    "medianScore": 503335,
+    "percentile10": 503335,
+    "percentile90": 503335,
+    "meanTurns": 3894,
+    "decisionCount": 3894,
+    "totalDecisionMilliseconds": 13275.5334,
+    "meanDecisionMilliseconds": 3.4092278890600927
+  },
+  "comparison": {
+    "meanPairedScoreDifference": 487235,
+    "advancedWins": 1,
+    "ties": 0,
+    "classicWins": 0
+  },
+  "classicEpisodes": [
+    {
+      "seed": "5000100",
+      "score": "16100",
+      "turns": 451,
+      "maximumTile": "1024"
+    }
+  ],
+  "advancedEpisodes": [
+    {
+      "seed": "5000100",
+      "score": "503335",
+      "turns": 3894,
+      "maximumTile": "16384"
+    }
+  ]
+}

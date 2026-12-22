@@ -42,7 +42,6 @@ namespace NumberDrop.Presentation
 
         public bool TryUndo()
         {
-            if (!InteractionEnabled) return false;
             bool restored = _undoCommand.Execute(Session);
             if (restored) NotifyChanged();
             return restored;

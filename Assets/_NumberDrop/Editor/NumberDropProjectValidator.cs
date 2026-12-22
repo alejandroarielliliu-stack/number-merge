@@ -66,6 +66,8 @@ namespace NumberDrop.Editor
                 if (!tile.IsSquare) errors.Add("TileView prefab must be exactly square (1:1).");
                 if (tile.HasCircularMask) errors.Add("TileView prefab must not use a Mask.");
                 if (tile.UsesCustomMaterial) errors.Add("TileView prefab must use the shared default UI material.");
+                if (prefab.transform.Find("Highlight") != null || prefab.transform.Find("TopEdge") != null)
+                    errors.Add("TileView prefab must not contain white highlight decoration.");
                 Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(NumberDropProjectSetup.TileSpritePath);
                 if (sprite == null || !Mathf.Approximately(sprite.rect.width, sprite.rect.height))
                     errors.Add("Arcade block sprite must be square.");
@@ -90,6 +92,14 @@ namespace NumberDrop.Editor
             {
                 for (int i = 0; i < configErrors.Length; i++) errors.Add("GameConfig: " + configErrors[i]);
             }
+            if (config.Animation != null)
+            {
+                float v2 = AnimationConfig.V2MergeConvergeDuration +
+                    AnimationConfig.V2MergeResultPulseDuration;
+                float ratio = config.Animation.TotalMergeWaveDuration / v2;
+                if (ratio < 0.75f || ratio > 0.85f)
+                    errors.Add("Default merge wave duration must remain close to 80% of V2.");
+            }
         }
 
         private static void ValidateBuildSettings(List<string> errors)
@@ -111,8 +121,8 @@ namespace NumberDrop.Editor
             if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.Portrait) errors.Add("Orientation is not Portrait.");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.alejandroli.numberdrop")
                 errors.Add("Android application identifier is incorrect.");
-            if (PlayerSettings.bundleVersion != "0.1.1" || PlayerSettings.Android.bundleVersionCode != 2)
-                errors.Add("Android version must be 0.1.1 (2).");
+            if (PlayerSettings.bundleVersion != "0.1.2" || PlayerSettings.Android.bundleVersionCode != 3)
+                errors.Add("Android version must be 0.1.2 (3).");
             if (PlayerSettings.Android.minSdkVersion != AndroidSdkVersions.AndroidApiLevel26)
                 errors.Add("Android minimum API must be 26.");
             if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)
@@ -149,6 +159,7 @@ namespace NumberDrop.Editor
                 RequireNamedObject(scene, "BestScorePanel", errors);
                 RequireNamedObject(scene, "WeeklyScorePanel", errors);
                 RequireNamedObject(scene, "NextTileRoot", errors);
+                RequireNamedObject(scene, "DropStagingArea", errors);
                 RequireNamedObject(scene, "BoardRoot", errors);
                 RequireNamedObject(scene, "BoardVisualRoot", errors);
                 RequireNamedObject(scene, "BoardBackground", errors);
@@ -156,6 +167,7 @@ namespace NumberDrop.Editor
                 RequireNamedObject(scene, "StaticTileLayer", errors);
                 RequireNamedObject(scene, "AnimatedTileLayer", errors);
                 RequireNamedObject(scene, "PreviewLayer", errors);
+                RequireNamedObject(scene, "LandingGhost", errors);
                 RequireNamedObject(scene, "EffectsLayer", errors);
                 RequireNamedObject(scene, "ControlsRoot", errors);
                 RequireNamedObject(scene, "OverlayRoot", errors);
@@ -182,6 +194,23 @@ namespace NumberDrop.Editor
                 RequireOne<PresentationValidator>(scene, errors);
                 RequireOne<MergeFeedbackPool>(scene, errors);
                 RequireOne<GameplayHintView>(scene, errors);
+                RequireOne<AudioService>(scene, errors);
+                RequireOne<GameplaySfxController>(scene, errors);
+                RequireOne<UiSfxController>(scene, errors);
+                AudioSource[] audioSources = GetComponents<AudioSource>(scene);
+                AudioService[] audioServices = GetComponents<AudioService>(scene);
+                if (audioServices.Length == 1 &&
+                    audioSources.Length != audioServices[0].VoiceCount)
+                    errors.Add("AudioSource count must match the fixed AudioService voice pool.");
+                Transform staging = FindNamedTransform(scene, "DropStagingArea");
+                Transform boardRoot = FindNamedTransform(scene, "BoardRoot");
+                if (staging is RectTransform stagingRect &&
+                    boardRoot is RectTransform boardRect &&
+                    stagingRect.anchorMin.y < boardRect.anchorMax.y)
+                    errors.Add("DropStagingArea must remain directly above BoardRoot.");
+                if (CountNamedObjects(scene, "Highlight") > 0 ||
+                    CountNamedObjects(scene, "TopEdge") > 0)
+                    errors.Add("Generated scene must not contain tile highlight decoration.");
                 if (CountComponents<TileView>(scene) != 0)
                     errors.Add("Game scene must not contain authoritative loose TileView instances.");
                 CanvasScaler[] scalers = GetComponents<CanvasScaler>(scene);
@@ -223,6 +252,12 @@ namespace NumberDrop.Editor
 
         private static void RequireNamedObject(Scene scene, string name, List<string> errors)
         {
+            int total = CountNamedObjects(scene, name);
+            if (total != 1) errors.Add("Game scene must contain exactly one " + name + ".");
+        }
+
+        private static int CountNamedObjects(Scene scene, string name)
+        {
             int total = 0;
             GameObject[] roots = scene.GetRootGameObjects();
             for (int i = 0; i < roots.Length; i++)
@@ -233,8 +268,19 @@ namespace NumberDrop.Editor
                     if (transforms[j].name == name) total++;
                 }
             }
+            return total;
+        }
 
-            if (total != 1) errors.Add("Game scene must contain exactly one " + name + ".");
+        private static Transform FindNamedTransform(Scene scene, string name)
+        {
+            GameObject[] roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                Transform[] transforms = roots[i].GetComponentsInChildren<Transform>(true);
+                for (int j = 0; j < transforms.Length; j++)
+                    if (transforms[j].name == name) return transforms[j];
+            }
+            return null;
         }
     }
 }

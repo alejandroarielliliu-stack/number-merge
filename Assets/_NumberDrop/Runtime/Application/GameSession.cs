@@ -9,6 +9,7 @@ namespace NumberDrop.Application
     public sealed class GameSession
     {
         public const ulong DefaultStream = 0x9E3779B97F4A7C15UL;
+        public const int MaximumUndoHistory = 10;
 
         private readonly IWeekProvider _weekProvider;
         private readonly TileGenerator _tileGenerator;
@@ -16,7 +17,7 @@ namespace NumberDrop.Application
         private readonly ScoreCalculator _scoreCalculator;
         private readonly GameOverEvaluator _gameOverEvaluator;
         private SeededRandomSource _random;
-        private PlayableSnapshot _pendingUndo;
+        private readonly List<PlayableSnapshot> _undoHistory;
 
         private GameSession(
             GameRules rules,
@@ -27,10 +28,9 @@ namespace NumberDrop.Application
             BigInteger score,
             long nextTileId,
             bool gameOver,
-            int undoUsesRemaining,
             PlayerRecords records,
             IWeekProvider weekProvider,
-            PlayableSnapshot pendingUndo)
+            IEnumerable<PlayableSnapshot> undoHistory)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             Board = board ?? throw new ArgumentNullException(nameof(board));
@@ -46,8 +46,7 @@ namespace NumberDrop.Application
             Score = score;
             NextTileId = nextTileId;
             IsGameOver = gameOver;
-            UndoUsesRemaining = undoUsesRemaining;
-            _pendingUndo = pendingUndo;
+            _undoHistory = CreateBoundedUndoHistory(undoHistory);
         }
 
         public GameRules Rules { get; }
@@ -57,8 +56,8 @@ namespace NumberDrop.Application
         public BigInteger Score { get; private set; }
         public long NextTileId { get; private set; }
         public bool IsGameOver { get; private set; }
-        public int UndoUsesRemaining { get; private set; }
-        public bool CanUndo { get { return UndoUsesRemaining > 0 && _pendingUndo != null; } }
+        public int UndoCount { get { return _undoHistory.Count; } }
+        public bool CanUndo { get { return _undoHistory.Count > 0; } }
         public PlayerRecords Records { get; }
 
         public GeneratorState RandomState
@@ -98,10 +97,37 @@ namespace NumberDrop.Application
                 BigInteger.Zero,
                 1L,
                 false,
-                1,
                 records,
                 weekProvider,
-                null);
+                Array.Empty<PlayableSnapshot>());
+        }
+
+        /// <summary>
+        /// Creates an isolated logical fork for counterfactual diagnostics.
+        /// Mutating the returned session cannot alter this session, its random
+        /// generator, records, board or undo history.
+        /// </summary>
+        public GameSession ForkForAnalysis()
+        {
+            PlayerRecords records = new PlayerRecords(
+                Records.GlobalScore,
+                Records.WeeklyScore,
+                Records.WeekId,
+                Records.HighestTile,
+                Records.AcceptedTurns,
+                Records.MergeGroups);
+            return new GameSession(
+                Rules,
+                Board.Clone(),
+                new SeededRandomSource(_random.CaptureState()),
+                Current,
+                Next,
+                Score,
+                NextTileId,
+                IsGameOver,
+                records,
+                _weekProvider,
+                Array.Empty<PlayableSnapshot>());
         }
 
         internal static GameSession CreateCustom(
@@ -113,11 +139,10 @@ namespace NumberDrop.Application
             BigInteger score,
             long nextTileId,
             bool gameOver,
-            int undoUsesRemaining,
             PlayerRecords records,
             IWeekProvider weekProvider)
         {
-            ValidatePlayable(board, score, nextTileId, undoUsesRemaining, rules);
+            ValidatePlayable(board, score, nextTileId, rules);
             return new GameSession(
                 rules,
                 board.Clone(),
@@ -127,10 +152,9 @@ namespace NumberDrop.Application
                 score,
                 nextTileId,
                 gameOver,
-                undoUsesRemaining,
                 records,
                 weekProvider,
-                null);
+                Array.Empty<PlayableSnapshot>());
         }
 
         public TurnResult Drop(int column)
@@ -147,7 +171,7 @@ namespace NumberDrop.Application
             }
 
             BoardSnapshot before = Board.CreateSnapshot();
-            PlayableSnapshot undoCandidate = UndoUsesRemaining > 0 ? CapturePlayable() : null;
+            RememberUndoSnapshot();
             BoardPosition landing;
             Board.TryGetLandingPosition(column, out landing);
             long droppedId = NextTileId++;
@@ -191,11 +215,6 @@ namespace NumberDrop.Application
             Next = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
             IsGameOver = _gameOverEvaluator.IsGameOver(Board);
 
-            if (UndoUsesRemaining > 0)
-            {
-                _pendingUndo = undoCandidate;
-            }
-
             return TurnResult.Accept(
                 before,
                 Board.CreateSnapshot(),
@@ -214,9 +233,10 @@ namespace NumberDrop.Application
                 return false;
             }
 
-            RestorePlayable(_pendingUndo);
-            _pendingUndo = null;
-            UndoUsesRemaining = 0;
+            int top = _undoHistory.Count - 1;
+            PlayableSnapshot snapshot = _undoHistory[top];
+            _undoHistory.RemoveAt(top);
+            RestorePlayable(snapshot);
             Records.EnsureCurrentWeek(_weekProvider.GetCurrentWeekId());
             return true;
         }
@@ -228,8 +248,7 @@ namespace NumberDrop.Application
             Score = BigInteger.Zero;
             NextTileId = 1L;
             IsGameOver = false;
-            UndoUsesRemaining = 1;
-            _pendingUndo = null;
+            _undoHistory.Clear();
             Current = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
             Next = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
         }
@@ -246,12 +265,7 @@ namespace NumberDrop.Application
                 MergeMode = Rules.MergeMode.ToString(),
                 AllowChainMerges = Rules.AllowChainMerges,
                 Playable = ToSerializablePlayable(CapturePlayable()),
-                UndoUsesRemaining = UndoUsesRemaining,
-                Undo = new SerializableUndoState
-                {
-                    HasSnapshot = _pendingUndo != null,
-                    Snapshot = _pendingUndo == null ? null : ToSerializablePlayable(_pendingUndo)
-                },
+                UndoHistory = ToSerializableHistory(_undoHistory),
                 Records = new SerializableRecords
                 {
                     GlobalScore = ToInvariant(Records.GlobalScore),
@@ -310,11 +324,6 @@ namespace NumberDrop.Application
                 state.AllowChainMerges);
             PlayableSnapshot playable = FromSerializablePlayable(state.Playable, rules);
 
-            if (state.UndoUsesRemaining < 0 || state.UndoUsesRemaining > 1)
-            {
-                throw new InvalidOperationException("Invalid undo count.");
-            }
-
             if (state.Records == null)
             {
                 throw new InvalidOperationException("Saved records are missing.");
@@ -335,16 +344,15 @@ namespace NumberDrop.Application
 
             records.EnsureCurrentWeek(weekProvider.GetCurrentWeekId());
 
-            PlayableSnapshot pendingUndo = null;
-            if (state.Undo != null && state.Undo.HasSnapshot)
-            {
-                if (state.UndoUsesRemaining == 0)
-                {
-                    throw new InvalidOperationException("Consumed undo cannot have a pending snapshot.");
-                }
-
-                pendingUndo = FromSerializablePlayable(state.Undo.Snapshot, rules);
-            }
+            if (state.UndoHistory == null)
+                throw new InvalidOperationException("Saved undo history is missing.");
+            int undoStart = Math.Max(
+                0,
+                state.UndoHistory.Length - MaximumUndoHistory);
+            List<PlayableSnapshot> undoHistory = new List<PlayableSnapshot>(
+                state.UndoHistory.Length - undoStart);
+            for (int i = undoStart; i < state.UndoHistory.Length; i++)
+                undoHistory.Add(FromSerializablePlayable(state.UndoHistory[i], rules));
 
             return new GameSession(
                 rules,
@@ -355,10 +363,9 @@ namespace NumberDrop.Application
                 playable.Score,
                 playable.NextTileId,
                 playable.GameOver,
-                state.UndoUsesRemaining,
                 records,
                 weekProvider,
-                pendingUndo);
+                undoHistory);
         }
 
         private DropRejection GetRejection(int column)
@@ -417,6 +424,31 @@ namespace NumberDrop.Application
                 IsGameOver);
         }
 
+        private void RememberUndoSnapshot()
+        {
+            PlayableSnapshot snapshot = CapturePlayable();
+            if (_undoHistory.Count >= MaximumUndoHistory)
+                _undoHistory.RemoveAt(0);
+            _undoHistory.Add(snapshot);
+        }
+
+        private static List<PlayableSnapshot> CreateBoundedUndoHistory(
+            IEnumerable<PlayableSnapshot> history)
+        {
+            List<PlayableSnapshot> result =
+                new List<PlayableSnapshot>(MaximumUndoHistory);
+            if (history == null) return result;
+
+            foreach (PlayableSnapshot snapshot in history)
+            {
+                if (result.Count >= MaximumUndoHistory)
+                    result.RemoveAt(0);
+                result.Add(snapshot);
+            }
+
+            return result;
+        }
+
         private void RestorePlayable(PlayableSnapshot snapshot)
         {
             Board = snapshot.Board.Clone();
@@ -454,6 +486,18 @@ namespace NumberDrop.Application
                 NextTileId = snapshot.NextTileId,
                 GameOver = snapshot.GameOver
             };
+        }
+
+        private static SerializablePlayableState[] ToSerializableHistory(
+            IList<PlayableSnapshot> history)
+        {
+            int count = Math.Min(history.Count, MaximumUndoHistory);
+            int start = history.Count - count;
+            SerializablePlayableState[] result =
+                new SerializablePlayableState[count];
+            for (int i = 0; i < count; i++)
+                result[i] = ToSerializablePlayable(history[start + i]);
+            return result;
         }
 
         private static PlayableSnapshot FromSerializablePlayable(
@@ -515,7 +559,7 @@ namespace NumberDrop.Application
             }
 
             ValidateStableBoard(board, state.GameOver);
-            ValidatePlayable(board, score, state.NextTileId, 0, rules);
+            ValidatePlayable(board, score, state.NextTileId, rules);
             return new PlayableSnapshot(
                 board,
                 score,
@@ -530,7 +574,6 @@ namespace NumberDrop.Application
             BoardState board,
             BigInteger score,
             long nextTileId,
-            int undoUsesRemaining,
             GameRules rules)
         {
             if (board == null || rules == null)
@@ -543,8 +586,7 @@ namespace NumberDrop.Application
                 throw new InvalidOperationException("Board dimensions do not match the rules.");
             }
 
-            if (score < BigInteger.Zero || nextTileId <= 0 ||
-                undoUsesRemaining < 0 || undoUsesRemaining > 1)
+            if (score < BigInteger.Zero || nextTileId <= 0)
             {
                 throw new InvalidOperationException("Playable state contains invalid counters.");
             }

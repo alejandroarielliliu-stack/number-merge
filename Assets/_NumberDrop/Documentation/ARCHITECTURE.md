@@ -42,3 +42,20 @@ The `TurnAnimationSequence` is a read-only projection of `TurnResult`. It preser
 `PresentationState` is the common gate for pointer and keyboard commands. Animation, pause, restart confirmation, settings and game over block board input. Pause does not rely on `Time.timeScale`; visual transitions use unscaled time. Overlay buttons call the same controller commands as keyboard shortcuts.
 
 See [PRESENTATION.md](PRESENTATION.md), [INPUT.md](INPUT.md) and [UI_FLOW.md](UI_FLOW.md).
+
+## V3: presentation, undo and audio
+
+`GameSession` owns an ordered stack containing at most the 10 most recent complete playable
+snapshots. The bounded stack is serialized with the current playable state, while historical
+records remain outside snapshots. `SessionCoordinator` exposes drop/undo only; Presentation never
+recalculates a turn.
+
+On an accepted drop, `GamePresentationController` immediately reads the advanced `Current` and
+`Next` values from the session and updates HUD/`NextTileView` before starting
+`AnimationCoordinator`. The active view lives in `DropStagingArea`; `BoardView` converts its
+actual center and scale into `AnimatedTileLayer`, providing the exact drop origin.
+
+`AudioService` is the single SFX authority. It owns a fixed eight-voice `AudioSource` pool and
+reads preloaded clips from `AudioClipCatalog`. `GameplaySfxController` reacts to landing and merge
+impact events; `UiSfxController` reacts to explicit UI commands. Domain has no Unity audio
+dependency and playback does not poll in `Update`.

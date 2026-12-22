@@ -202,3 +202,11 @@ GPU, temperatura y memoria deben medirse todavía en hardware.
 ADB está disponible, pero no había dispositivo conectado. Por ello no se instaló el APK, no se
 capturó `logcat` físico y todavía deben validarse en un Honor X7 la ergonomía táctil, Safe Area
 real, legibilidad, frame pacing a 30/60 FPS y respuesta térmica.
+
+## Evolución V3
+
+V3 conserva la geometría aprobada de V2 —“bloque cuadrado 1:1, con lados rectos claramente
+visibles y esquinas moderadamente suavizadas”— pero elimina la franja blanca interna que V2
+generaba mediante hijos `Highlight` y `TopEdge`. El color interior es ahora completamente plano.
+También reserva una zona `DropStagingArea` encima del tablero y reduce moderadamente el tablero
+sin cambiar sus 5×8 celdas ni deformar fichas.

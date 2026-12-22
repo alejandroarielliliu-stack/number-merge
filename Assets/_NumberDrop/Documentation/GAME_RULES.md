@@ -127,17 +127,18 @@ Una partida normal obtiene su seed mediante `SystemSeedProvider`, que lee 64 bit
 
 ## 10. Undo
 
-- Cada partida dispone de una sola oportunidad de undo.
-- Mientras siga disponible, cada caída aceptada reemplaza el snapshot pendiente por el estado inmediatamente anterior a esa caída.
+- Cada partida conserva las 10 jugadas aceptadas más recientes para Volver.
+- Antes de cada caída aceptada se guarda el estado inmediatamente anterior; al superar 10 se
+  descarta únicamente el snapshot más antiguo.
 - Undo restaura tablero, score actual, `current`, `next`, RNG, siguiente ID y game over.
-- Undo consume la oportunidad aunque el estado restaurado permita otra caída.
+- Cada Undo consume exactamente el snapshot restaurado.
 - Undo NO reduce récord global, récord semanal vigente, mayor ficha histórica ni estadísticas históricas confirmadas.
 - Undo NO conserva los puntos de la jugada en el score actual; por tanto no permite acumulación artificial.
-- El snapshot de undo pendiente DEBE formar parte del guardado.
+- El historial acotado de undo DEBE formar parte del guardado.
 
 ## 11. Reinicio y nueva partida
 
-- Restart vacía el tablero, pone score en 0, game over en falso, siguiente ID en 1 y repone una oportunidad de undo.
+- Restart vacía el tablero, pone score en 0, game over en falso, siguiente ID en 1 y vacía el historial de undo.
 - Restart conserva dificultad activa, reglas, récords, mayor ficha histórica, estadísticas y el flujo PCG32.
 - Después de limpiar, genera `current` y `next` consumiendo el RNG continuado.
 - Una nueva partida puede adoptar la dificultad seleccionada y una seed nueva; esto es distinto de Restart.
@@ -154,9 +155,9 @@ Una partida normal obtiene su seed mediante `SystemSeedProvider`, que lee 64 bit
 
 ## 13. Guardado lógico
 
-- `SerializableGameState.Version` empieza en 1.
+- `SerializableGameState.Version` actual es 2.
 - Save captura un estado estable después del commit lógico; no serializa animaciones.
-- Load valida versión, dimensiones, valores, posiciones, IDs, enums, RNG y snapshot de undo antes de exponer la sesión.
+- Load valida versión, dimensiones, valores, posiciones, IDs, enums, RNG e historial de undo antes de exponer la sesión.
 - La restauración reconstruye una vista futura desde el estado estable.
 - Esta fase entrega el DTO y los comandos Save/Load. El repositorio físico y el formato JSON se implementarán en Infrastructure; no se usa `PlayerPrefs` para la partida.
 
@@ -172,3 +173,15 @@ Una partida normal obtiene su seed mediante `SystemSeedProvider`, que lee 64 bit
 ## 15. Criterio de aceptación de esta fase
 
 Domain y Application se consideran listos para revisión cuando compilan sin `UnityEngine`, las 20 categorías de pruebas EditMode solicitadas pasan y no se han creado escenas, prefabs ni UI.
+
+## 16. Cambio normativo V3: historial de undo
+
+El límite heredado de un undo por partida queda sustituido por un historial acotado a las 10
+jugadas aceptadas más recientes. Antes de cada drop válido, `GameSession` añade un snapshot
+inmutable del estado jugable: tablero, score, ficha activa y siguiente, PCG32, siguiente ID y game
+over. Al llegar a la capacidad se elimina el snapshot más antiguo. Cada undo restaura y retira
+exactamente la entrada superior. Un comando rechazado no crea historial.
+
+No existe redo. Después de undo, un nuevo drop continúa desde el estado restaurado, conserva las
+entradas anteriores y descarta de forma natural el futuro deshecho. Restart vacía el historial.
+Los récords global, semanal, ficha máxima y contadores históricos no retroceden.

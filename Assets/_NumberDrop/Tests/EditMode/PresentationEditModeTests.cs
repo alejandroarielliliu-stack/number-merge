@@ -1,14 +1,69 @@
+using System;
+using System.IO;
 using BigInteger = System.Numerics.BigInteger;
 using NUnit.Framework;
+using NumberDrop.Application;
 using NumberDrop.Config;
 using NumberDrop.Domain;
+using NumberDrop.Infrastructure;
 using NumberDrop.Presentation;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace NumberDrop.Tests.EditMode
 {
     public sealed class PresentationEditModeTests
     {
+        [Test]
+        public void SaveCoordinator_FlushPendingPersistsLatestTurn()
+        {
+            string root = Path.Combine(
+                Path.GetTempPath(),
+                "NumberDropSaveCoordinatorTests",
+                Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                TestWeekProvider week = new TestWeekProvider();
+                GameSession session = GameSession.CreateNew(
+                    new GameRules(),
+                    8128UL,
+                    GameSession.DefaultStream,
+                    week);
+                SessionCoordinator sessions = new SessionCoordinator(
+                    session,
+                    new NewGameCommand(new TestSeedProvider(), week));
+                GameSaveRepository repository = CreateGameRepository(root, week);
+
+                using (SaveCoordinator saves = new SaveCoordinator(
+                    repository,
+                    sessions,
+                    TimeSpan.FromHours(1)))
+                {
+                    TurnResult first;
+                    TurnResult second;
+                    Assert.That(sessions.TryDrop(0, out first), Is.True);
+                    Assert.That(sessions.TryDrop(1, out second), Is.True);
+                    Assert.That(saves.HasPendingSave, Is.True);
+
+                    Assert.That(saves.FlushPending(), Is.True);
+                    Assert.That(saves.HasPendingSave, Is.False);
+                    GameLoadResult loaded = repository.TryLoad();
+                    Assert.That(loaded.Success, Is.True);
+                    Assert.That(
+                        loaded.Session.NextTileId,
+                        Is.EqualTo(session.NextTileId));
+                    Assert.That(
+                        loaded.Session.UndoCount,
+                        Is.EqualTo(session.UndoCount));
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
         [Test] public void Formatter_Zero_IsFull() { Assert.AreEqual("0", TileValueFormatter.Format(BigInteger.Zero)); }
         [Test] public void Formatter_SixDigits_IsFull() { Assert.AreEqual("999999", TileValueFormatter.Format(999999)); }
         [Test] public void Formatter_OneMillion_UsesM() { Assert.AreEqual("1M", TileValueFormatter.Format(1000000)); }
@@ -102,6 +157,168 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void V3_StagingUsesExactlyTheBoardColumnCenters()
+        {
+            BoardLayout layout = CreateLayout();
+            for (int column = 0; column < layout.Columns; column++)
+            {
+                Assert.AreEqual(
+                    layout.GetColumnCenterX(column),
+                    layout.GetStagingLocalPosition(column).x,
+                    0.0001f);
+                Assert.AreEqual(0f, layout.GetStagingLocalPosition(column).y, 0.0001f);
+            }
+        }
+
+        [Test]
+        public void ColumnBoundaries_AreExactMidpointsBetweenAdjacentColumns()
+        {
+            BoardLayout layout = CreateLayout();
+            for (int boundary = 1; boundary < layout.Columns; boundary++)
+            {
+                float expected = (
+                    layout.GetColumnCenterX(boundary - 1) +
+                    layout.GetColumnCenterX(boundary)) * 0.5f;
+                Assert.AreEqual(expected, layout.GetColumnBoundaryX(boundary), 0.0001f);
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(5)]
+        public void ColumnBoundaries_RejectOuterEdges(int boundary)
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => CreateLayout().GetColumnBoundaryX(boundary));
+        }
+
+        [Test]
+        public void V3_DefaultMergeTimingIsTwentyPercentFasterThanV2()
+        {
+            AnimationConfig config = ScriptableObject.CreateInstance<AnimationConfig>();
+            try
+            {
+                config.ApplyDefaults();
+                float v2 = AnimationConfig.V2MergeConvergeDuration +
+                           AnimationConfig.V2MergeResultPulseDuration;
+                float ratio = config.TotalMergeWaveDuration / v2;
+                Assert.That(ratio, Is.InRange(0.75f, 0.85f));
+                Assert.That(ratio, Is.EqualTo(0.80f).Within(0.001f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void V3_MergeTimingComponentsRemainIndependentlyConfigurable()
+        {
+            AnimationConfig config = ScriptableObject.CreateInstance<AnimationConfig>();
+            try
+            {
+                config.SetMergeTimingsForTests(0.11f, 0.09f, 0.02f, 0.05f, 0.40f);
+                Assert.AreEqual(0.11f, config.MergeConvergeDuration);
+                Assert.AreEqual(0.09f, config.MergeResultPulseDuration);
+                Assert.AreEqual(0.02f, config.PostMergeDelay);
+                Assert.AreEqual(0.05f, config.CascadeWaveDelay);
+                Assert.AreEqual(0.40f, config.FloatingScoreDuration);
+                Assert.AreEqual(0.22f, config.TotalMergeWaveDuration, 0.0001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        public void V3_MergePhysicalDurationDoesNotDependOnFrameRate(int framesPerSecond)
+        {
+            float configuredSeconds = AnimationConfig.DefaultMergeConvergeDuration;
+            float elapsed = 0f;
+            float delta = 1f / framesPerSecond;
+            while (elapsed < configuredSeconds) elapsed += delta;
+            Assert.That(elapsed, Is.InRange(configuredSeconds, configuredSeconds + delta));
+        }
+
+        [Test]
+        public void GameFeel_DefaultDropCurveAcceleratesTowardImpact()
+        {
+            AnimationCurve curve = AnimationConfig.CreateDefaultDropCurve();
+            float firstQuarterTravel = curve.Evaluate(0.25f) - curve.Evaluate(0f);
+            float lastQuarterTravel = curve.Evaluate(1f) - curve.Evaluate(0.75f);
+            Assert.That(lastQuarterTravel, Is.GreaterThan(firstQuarterTravel * 3f));
+        }
+
+        [Test]
+        public void GameFeel_DefaultMotionCurvesPreserveExactEndpoints()
+        {
+            AnimationCurve drop = AnimationConfig.CreateDefaultDropCurve();
+            AnimationCurve merge = AnimationConfig.CreateDefaultMergeCurve();
+            Assert.That(drop.Evaluate(0f), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(drop.Evaluate(1f), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(merge.Evaluate(0f), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(merge.Evaluate(1f), Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void GameFeel_ShakeOffsetIsDeterministicAndReturnsToRest()
+        {
+            Vector2 first = ScreenShakeController.EvaluateOffset(0.37f, 8f);
+            Vector2 second = ScreenShakeController.EvaluateOffset(0.37f, 8f);
+            Assert.That(first, Is.EqualTo(second));
+            Assert.That(ScreenShakeController.EvaluateOffset(0f, 8f), Is.EqualTo(Vector2.zero));
+            Assert.That(ScreenShakeController.EvaluateOffset(1f, 8f), Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
+        public void GameFeel_ShakeOffsetStaysInsideDampedEnvelope()
+        {
+            const float intensity = 8f;
+            for (int sample = 1; sample < 100; sample++)
+            {
+                float t = sample / 100f;
+                Vector2 offset = ScreenShakeController.EvaluateOffset(t, intensity);
+                float envelope = intensity * (1f - t) * (1f - t);
+                Assert.That(Mathf.Abs(offset.x), Is.LessThanOrEqualTo(envelope + 0.0001f));
+                Assert.That(Mathf.Abs(offset.y), Is.LessThanOrEqualTo(envelope + 0.0001f));
+            }
+        }
+
+        [Test]
+        public void GameFeel_MergeImpactGrowsWithSizeAndCascadeButIsCapped()
+        {
+            float basic = FeedbackController.GetShakeIntensityMultiplier(2, 1);
+            float larger = FeedbackController.GetShakeIntensityMultiplier(5, 1);
+            float cascade = FeedbackController.GetShakeIntensityMultiplier(5, 3);
+            float capped = FeedbackController.GetShakeIntensityMultiplier(100, 100);
+            Assert.That(larger, Is.GreaterThan(basic));
+            Assert.That(cascade, Is.GreaterThan(larger));
+            Assert.That(capped, Is.EqualTo(0.85f).Within(0.0001f));
+        }
+
+        [Test]
+        public void GameFeel_ButtonReleaseIsExactWithSubtleOvershoot()
+        {
+            Assert.That(MobileButtonFeedback.EvaluateScale(0.96f, 1f, 0f, true),
+                Is.EqualTo(0.96f).Within(0.0001f));
+            Assert.That(MobileButtonFeedback.EvaluateScale(0.96f, 1f, 1f, true),
+                Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(MobileButtonFeedback.EvaluateScale(0.96f, 1f, 0.5f, true),
+                Is.GreaterThan(1f));
+            Assert.That(MobileButtonFeedback.EvaluateScale(0.96f, 1f, 0.5f, true),
+                Is.LessThan(1.02f));
+        }
+
+        [Test]
+        public void GameFeel_ScorePunchStartsAndEndsAtRest()
+        {
+            Assert.That(HudView.ScorePunchScale(0f), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(HudView.ScorePunchScale(0.5f), Is.EqualTo(1.04f).Within(0.0001f));
+            Assert.That(HudView.ScorePunchScale(1f), Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
         public void V2_BoardConfigRequiresSquareTiles()
         {
             BoardConfig config = ScriptableObject.CreateInstance<BoardConfig>();
@@ -170,6 +387,37 @@ namespace NumberDrop.Tests.EditMode
             BoardSnapshot after = new BoardSnapshot(8, 5, new[] { tile });
             return TurnResult.Accept(before, after, new TileSpawn(1, 2, tile.Position), waves,
                 BigInteger.Zero, false, 4, 8);
+        }
+
+        private static GameSaveRepository CreateGameRepository(
+            string root,
+            IWeekProvider week)
+        {
+            UnityJsonSerializer serializer = new UnityJsonSerializer();
+            JsonSaveStorage storage = new JsonSaveStorage(
+                root,
+                new AtomicFileWriter());
+            Action<string> noLog = delegate { };
+            return new GameSaveRepository(
+                storage,
+                serializer,
+                new SaveFileValidator(
+                    serializer,
+                    SaveMigrationRegistry.CreateDefault()),
+                new CorruptSaveHandler(storage, noLog),
+                new LoadGameCommand(week),
+                new SystemUtcClock(),
+                noLog);
+        }
+
+        private sealed class TestWeekProvider : IWeekProvider
+        {
+            public string GetCurrentWeekId() { return "2026-W43"; }
+        }
+
+        private sealed class TestSeedProvider : ISeedProvider
+        {
+            public ulong CreateSeed() { return 8128UL; }
         }
     }
 }

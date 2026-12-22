@@ -115,9 +115,10 @@ namespace NumberDrop.Tests.Infrastructure
         }
 
         [Test]
-        public void Validator_MigratesSupportedVersionZero()
+        public void Validator_MigratesSupportedVersionZeroThroughCurrentVersion()
         {
             SerializableGameState state = Capture(CreateSession());
+            state.Version = 1;
             LegacyEnvelope legacy = new LegacyEnvelope
             {
                 FormatVersion = 0,
@@ -132,7 +133,9 @@ namespace NumberDrop.Tests.Infrastructure
                 _serializer.Serialize(legacy), out envelope, out normalized, out error);
 
             Assert.That(valid, Is.True, error);
-            Assert.That(envelope.FormatVersion, Is.EqualTo(1));
+            Assert.That(envelope.FormatVersion, Is.EqualTo(SaveFileEnvelope.CurrentFormatVersion));
+            Assert.That(envelope.GameState.Version, Is.EqualTo(SerializableGameState.CurrentVersion));
+            Assert.That(envelope.GameState.UndoHistory, Is.Empty);
             Assert.That(normalized, Does.Contain("Checksum"));
         }
 
@@ -180,15 +183,63 @@ namespace NumberDrop.Tests.Infrastructure
         }
 
         [Test]
-        public void Repository_RestoresPendingUndo()
+        public void Repository_RestoresBoundedUndoHistory()
         {
             GameSession session = CreateSession();
-            Assert.That(session.Drop(1).Accepted, Is.True);
+            for (int i = 0; i < GameSession.MaximumUndoHistory + 3; i++)
+                Assert.That(DropAnyValid(session).Accepted, Is.True);
             Assert.That(session.CanUndo, Is.True);
+            Assert.That(
+                session.UndoCount,
+                Is.EqualTo(GameSession.MaximumUndoHistory));
             GameSaveRepository repository = CreateRepository();
             repository.Save(session);
 
-            Assert.That(repository.TryLoad().Session.CanUndo, Is.True);
+            GameSession restored = repository.TryLoad().Session;
+            Assert.That(restored.CanUndo, Is.True);
+            Assert.That(
+                restored.UndoCount,
+                Is.EqualTo(GameSession.MaximumUndoHistory));
+        }
+
+        [Test]
+        public void Validator_RejectsCorruptUndoHistoryEntry()
+        {
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            SerializableGameState state = Capture(session);
+            state.UndoHistory[0].RandomIncrement = "2";
+            SaveFileEnvelope invalid = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            SaveFileEnvelope ignored;
+            string normalized;
+            string error;
+
+            Assert.That(CreateValidator().TryValidate(
+                _serializer.Serialize(invalid), out ignored, out normalized, out error), Is.False);
+            StringAssert.Contains("Undo history entry 0", error);
+        }
+
+        [Test]
+        public void Repository_CorruptHistoryInMain_RecoversValidHistoryFromBackup()
+        {
+            GameSaveRepository repository = CreateRepository();
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(repository.Save(session), Is.True);
+            Assert.That(session.Drop(2).Accepted, Is.True);
+            Assert.That(repository.Save(session), Is.True);
+
+            string mainPath = Path.Combine(_root, GameSaveRepository.MainFileName);
+            SaveFileEnvelope main = _serializer.Deserialize<SaveFileEnvelope>(File.ReadAllText(mainPath));
+            main.GameState.UndoHistory[0].CurrentValue = "3";
+            main.Checksum = main.CalculateChecksum(_serializer);
+            File.WriteAllText(mainPath, _serializer.Serialize(main, true));
+
+            GameLoadResult loaded = repository.TryLoad();
+
+            Assert.That(loaded.Success, Is.True);
+            Assert.That(loaded.Source, Is.EqualTo(GameLoadSource.BackupFile));
+            Assert.That(loaded.Session.UndoCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -318,6 +369,19 @@ namespace NumberDrop.Tests.Infrastructure
                 123456789UL,
                 GameSession.DefaultStream,
                 _week);
+        }
+
+        private static TurnResult DropAnyValid(GameSession session)
+        {
+            for (int column = 0; column < session.Board.Columns; column++)
+            {
+                BoardPosition ignored;
+                if (session.Board.TryGetLandingPosition(column, out ignored))
+                    return session.Drop(column);
+            }
+
+            Assert.Fail("Expected at least one valid column.");
+            return null;
         }
 
         private static SerializableGameState Capture(GameSession session)

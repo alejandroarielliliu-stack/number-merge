@@ -7,6 +7,7 @@ namespace NumberDrop.Infrastructure
     public sealed class UserSettingsService
     {
         private readonly SettingsRepository _repository;
+        public event Action<UserSettings> Changed;
 
         public UserSettingsService(SettingsRepository repository)
         {
@@ -31,6 +32,8 @@ namespace NumberDrop.Infrastructure
             if (!candidate.TryValidate(out error)) throw new ArgumentException(error, nameof(mutation));
             if (!_repository.Save(candidate)) return false;
             Current = candidate;
+            Action<UserSettings> changed = Changed;
+            if (changed != null) changed(Current);
             return true;
         }
 

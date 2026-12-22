@@ -24,11 +24,52 @@ namespace NumberDrop.Infrastructure
     }
 
     [Serializable]
+    internal sealed class LegacySerializableUndoStateV1
+    {
+        public bool HasSnapshot;
+        public SerializablePlayableState Snapshot;
+    }
+
+    [Serializable]
+    internal sealed class LegacySerializableGameStateV1
+    {
+        public int Version;
+        public int Rows;
+        public int Columns;
+        public string Difficulty;
+        public string MergeMode;
+        public bool AllowChainMerges;
+        public SerializablePlayableState Playable;
+        public int UndoUsesRemaining;
+        public LegacySerializableUndoStateV1 Undo;
+        public SerializableRecords Records;
+    }
+
+    [Serializable]
     internal sealed class LegacySaveFileEnvelopeV0
     {
         public int FormatVersion;
         public string WrittenAtUtc;
-        public SerializableGameState GameState;
+        public LegacySerializableGameStateV1 GameState;
+    }
+
+    [Serializable]
+    internal sealed class LegacySaveFileEnvelopeV1
+    {
+        public int FormatVersion;
+        public string WrittenAtUtc;
+        public LegacySerializableGameStateV1 GameState;
+        public string Checksum;
+
+        public string CalculateChecksum(IJsonSerializer serializer)
+        {
+            string stateJson = GameState == null
+                ? string.Empty
+                : serializer.Serialize(GameState, false);
+            return ChecksumUtility.ComputeSha256(
+                FormatVersion.ToString(CultureInfo.InvariantCulture) + "|" +
+                (WrittenAtUtc ?? string.Empty) + "|" + stateJson);
+        }
     }
 
     public sealed class SaveMigrationV0ToV1 : ISaveMigration
@@ -62,7 +103,102 @@ namespace NumberDrop.Infrastructure
                 return false;
             }
 
-            SaveFileEnvelope current = SaveFileEnvelope.Create(legacy.GameState, writtenAt, serializer);
+            LegacySaveFileEnvelopeV1 versionOne = new LegacySaveFileEnvelopeV1
+            {
+                FormatVersion = 1,
+                WrittenAtUtc = writtenAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+                GameState = legacy.GameState
+            };
+            versionOne.Checksum = versionOne.CalculateChecksum(serializer);
+            migratedJson = serializer.Serialize(versionOne, true);
+            return true;
+        }
+    }
+
+    public sealed class SaveMigrationV1ToV2 : ISaveMigration
+    {
+        public int FromVersion { get { return 1; } }
+        public int ToVersion { get { return 2; } }
+
+        public bool TryMigrate(
+            string sourceJson,
+            IJsonSerializer serializer,
+            out string migratedJson,
+            out string error)
+        {
+            migratedJson = null;
+            error = null;
+            LegacySaveFileEnvelopeV1 legacy =
+                serializer.Deserialize<LegacySaveFileEnvelopeV1>(sourceJson);
+            if (legacy == null || legacy.GameState == null)
+            {
+                error = "Version 1 save is incomplete.";
+                return false;
+            }
+
+            if (legacy.FormatVersion != 1 ||
+                legacy.GameState.Version != 1 ||
+                legacy.GameState.Rows != GameRules.DefaultRows ||
+                legacy.GameState.Columns != GameRules.DefaultColumns)
+            {
+                error = "Version 1 save metadata is invalid.";
+                return false;
+            }
+
+            DateTime writtenAt;
+            if (!DateTime.TryParse(
+                    legacy.WrittenAtUtc,
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.RoundtripKind,
+                    out writtenAt))
+            {
+                error = "Version 1 save timestamp is invalid.";
+                return false;
+            }
+
+            string calculated = legacy.CalculateChecksum(serializer);
+            if (string.IsNullOrWhiteSpace(legacy.Checksum) ||
+                !string.Equals(legacy.Checksum, calculated, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Version 1 save checksum does not match its contents.";
+                return false;
+            }
+
+            if (legacy.GameState.UndoUsesRemaining < 0 ||
+                legacy.GameState.UndoUsesRemaining > 1)
+            {
+                error = "Version 1 undo counter is invalid.";
+                return false;
+            }
+
+            SerializablePlayableState[] history = Array.Empty<SerializablePlayableState>();
+            if (legacy.GameState.Undo != null &&
+                legacy.GameState.Undo.HasSnapshot)
+            {
+                if (legacy.GameState.UndoUsesRemaining == 0 ||
+                    legacy.GameState.Undo.Snapshot == null)
+                {
+                    error = "Version 1 undo snapshot is inconsistent.";
+                    return false;
+                }
+
+                history = new[] { legacy.GameState.Undo.Snapshot };
+            }
+
+            SerializableGameState currentState = new SerializableGameState
+            {
+                Version = SerializableGameState.CurrentVersion,
+                Rows = legacy.GameState.Rows,
+                Columns = legacy.GameState.Columns,
+                Difficulty = legacy.GameState.Difficulty,
+                MergeMode = legacy.GameState.MergeMode,
+                AllowChainMerges = legacy.GameState.AllowChainMerges,
+                Playable = legacy.GameState.Playable,
+                UndoHistory = history,
+                Records = legacy.GameState.Records
+            };
+            SaveFileEnvelope current =
+                SaveFileEnvelope.Create(currentState, writtenAt, serializer);
             migratedJson = serializer.Serialize(current, true);
             return true;
         }
@@ -96,7 +232,11 @@ namespace NumberDrop.Infrastructure
 
         public static SaveMigrationRegistry CreateDefault()
         {
-            return new SaveMigrationRegistry(new ISaveMigration[] { new SaveMigrationV0ToV1() });
+            return new SaveMigrationRegistry(new ISaveMigration[]
+            {
+                new SaveMigrationV0ToV1(),
+                new SaveMigrationV1ToV2()
+            });
         }
 
         public bool TryMigrateToCurrent(

@@ -8,6 +8,8 @@ namespace NumberDrop.Presentation
         [SerializeField] private RectTransform boardVisualRoot;
         private Coroutine _routine;
         private Vector2 _restPosition;
+        public bool IsActive { get { return _routine != null; } }
+        public float PlaybackSpeed { get; private set; } = 1f;
 
         public void Configure(RectTransform root)
         {
@@ -20,7 +22,15 @@ namespace NumberDrop.Presentation
             if (boardVisualRoot == null || intensity <= 0f || duration <= 0f) return;
             Cancel();
             _restPosition = boardVisualRoot.anchoredPosition;
-            _routine = StartCoroutine(ShakeRoutine(intensity, duration));
+            _routine = StartCoroutine(
+                ShakeRoutine(intensity, duration / PlaybackSpeed));
+        }
+
+        public void SetPlaybackSpeed(float speed)
+        {
+            if (float.IsNaN(speed) || float.IsInfinity(speed) || speed <= 0f)
+                throw new System.ArgumentOutOfRangeException(nameof(speed));
+            PlaybackSpeed = speed;
         }
 
         public void Cancel()
@@ -36,12 +46,25 @@ namespace NumberDrop.Presentation
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
-                float fade = 1f - Mathf.Clamp01(elapsed / duration);
-                boardVisualRoot.anchoredPosition = _restPosition + Random.insideUnitCircle * intensity * fade;
+                float normalizedTime = Mathf.Clamp01(elapsed / duration);
+                boardVisualRoot.anchoredPosition =
+                    _restPosition + EvaluateOffset(normalizedTime, intensity);
                 yield return null;
             }
             boardVisualRoot.anchoredPosition = _restPosition;
             _routine = null;
+        }
+
+        public static Vector2 EvaluateOffset(float normalizedTime, float intensity)
+        {
+            float t = Mathf.Clamp01(normalizedTime);
+            if (t <= 0f || t >= 1f || intensity <= 0f) return Vector2.zero;
+
+            // A damped, deterministic impulse reads as impact instead of camera noise.
+            float envelope = (1f - t) * (1f - t);
+            float horizontal = Mathf.Sin(t * Mathf.PI * 10f);
+            float vertical = Mathf.Sin(t * Mathf.PI * 13f) * 0.58f;
+            return new Vector2(horizontal, vertical) * (intensity * envelope);
         }
 
         private void OnDisable() { Cancel(); }

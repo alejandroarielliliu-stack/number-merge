@@ -9,16 +9,14 @@ namespace NumberDrop.Presentation
 {
     public readonly struct TileVisualStyle
     {
-        public TileVisualStyle(Color fill, Color text, Color highlight)
+        public TileVisualStyle(Color fill, Color text)
         {
             Fill = fill;
             Text = text;
-            Highlight = highlight;
         }
 
         public Color Fill { get; }
         public Color Text { get; }
-        public Color Highlight { get; }
     }
 
     [DisallowMultipleComponent]
@@ -42,11 +40,8 @@ namespace NumberDrop.Presentation
             string key = value.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
             Color fill;
             if (!_colors.TryGetValue(key, out fill)) fill = CreateFallback(value.Number);
-            Color text = theme == null || RelativeLuminance(fill) < 0.53f ?
-                (theme == null ? Color.white : theme.PrimaryText) : theme.DarkTileText;
-            Color highlight = Color.white;
-            highlight.a = theme == null ? 0.14f : theme.TileHighlightOpacity;
-            return new TileVisualStyle(fill, text, highlight);
+            Color text = theme == null ? Color.white : theme.PrimaryText;
+            return new TileVisualStyle(fill, text);
         }
 
         private void EnsureBuilt()

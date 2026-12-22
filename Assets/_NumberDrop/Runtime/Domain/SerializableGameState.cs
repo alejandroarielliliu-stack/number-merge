@@ -25,13 +25,6 @@ namespace NumberDrop.Domain
     }
 
     [Serializable]
-    public sealed class SerializableUndoState
-    {
-        public bool HasSnapshot;
-        public SerializablePlayableState Snapshot;
-    }
-
-    [Serializable]
     public sealed class SerializableRecords
     {
         public string GlobalScore;
@@ -45,7 +38,7 @@ namespace NumberDrop.Domain
     [Serializable]
     public sealed class SerializableGameState
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
 
         public int Version;
         public int Rows;
@@ -54,8 +47,7 @@ namespace NumberDrop.Domain
         public string MergeMode;
         public bool AllowChainMerges;
         public SerializablePlayableState Playable;
-        public int UndoUsesRemaining;
-        public SerializableUndoState Undo;
+        public SerializablePlayableState[] UndoHistory;
         public SerializableRecords Records;
     }
 }

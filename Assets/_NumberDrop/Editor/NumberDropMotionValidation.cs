@@ -16,9 +16,11 @@ namespace NumberDrop.Editor
 {
     public static class NumberDropMotionValidation
     {
-        public const string OutputFolder = "Logs/NumberDropMotionFrames";
-        public const int FramesPerSecond = 20;
+        public const string OutputFolder = "Logs/NumberDropMotionV3Frames";
+        public const int FramesPerSecond = 30;
         private static readonly Vector2Int Resolution = new Vector2Int(432, 960);
+        private static RenderTexture _captureTarget;
+        private static Texture2D _captureImage;
 
         [MenuItem("Tools/Number Drop/Capture Motion Validation Frames")]
         public static void CaptureFrames()
@@ -38,9 +40,13 @@ namespace NumberDrop.Editor
             SettingsView settings = FindSingle<SettingsView>(scene);
             RestartConfirmationView restart = FindSingle<RestartConfirmationView>(scene);
             GameOverView gameOver = FindSingle<GameOverView>(scene);
+            MergeFeedbackPool mergeEffects = FindSingle<MergeFeedbackPool>(scene);
             TMP_Text caption = FindNamed<TMP_Text>(scene, "InstructionLabel");
+            Image[] particles = FindNamedPrefix<Image>(scene, "Particle_").Take(10).ToArray();
+            TMP_Text floatingScore = FindNamedPrefix<TMP_Text>(scene, "Score_").FirstOrDefault();
             if (canvas == null || camera == null || board == null || nextTile == null || preview == null ||
-                pause == null || settings == null || restart == null || gameOver == null || caption == null)
+                pause == null || settings == null || restart == null || gameOver == null ||
+                mergeEffects == null || caption == null)
                 throw new InvalidOperationException("The generated Game scene is incomplete; run Build or Repair Project first.");
 
             RenderMode originalMode = canvas.renderMode;
@@ -51,6 +57,7 @@ namespace NumberDrop.Editor
             int frame = 0;
             try
             {
+                CreateCaptureBuffers();
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
                 canvas.worldCamera = camera;
                 canvas.planeDistance = 1f;
@@ -61,53 +68,60 @@ namespace NumberDrop.Editor
                 settings.Hide();
                 restart.Hide();
                 gameOver.Hide();
+                mergeEffects.CancelAll();
+                HideFeedback(particles, floatingScore);
                 nextTile.Show(new TileValue(8), new TileValue(4));
                 board.RefreshLayout(true);
 
                 BoardState beforeDrop = CreateBeforeDropBoard();
                 board.Synchronize(beforeDrop);
-                caption.text = "SELECCIÓN DE COLUMNA";
-                Hold(8, ref frame, canvas, camera, board);
-                for (int i = 0; i < 30; i++)
+                caption.text = "ACTIVE TILE - DROP STAGING AREA";
+                preview.Show(board.Layout, new BoardPosition(6, 0), true, new TileValue(8));
+                Hold(12, ref frame, canvas, camera, board);
+                for (int i = 0; i < 36; i++)
                 {
-                    int column = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(0f, 2f, Ease(i / 29f))), 0, 4);
+                    int column = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(0f, 2f, Ease(i / 35f))), 0, 4);
                     preview.Show(board.Layout, new BoardPosition(6, column), true, new TileValue(8));
                     CaptureFrame(frame++, canvas, camera, board);
                 }
 
-                caption.text = "CAÍDA";
-                preview.Hide();
+                Vector2 dropStart = board.ConvertCenterToAnimatedLayer(preview.RectTransform);
+                float releaseY = dropStart.y;
+                nextTile.Show(new TileValue(4), new TileValue(16));
                 TileSpawn spawn = new TileSpawn(9001L, new TileValue(8), new BoardPosition(6, 2));
                 TileView falling = board.AddSpawn(spawn);
-                Vector2 dropStart = board.GetSpawnEntryPosition(2);
+                falling.RectTransform.anchoredPosition = dropStart;
+                falling.RectTransform.localScale = Vector3.one;
+                preview.Hide();
                 Vector2 dropEnd = board.GetPosition(spawn.Position);
-                for (int i = 0; i < 24; i++)
+                caption.text = "RELEASE Y " + releaseY.ToString("F2") +
+                    " - START Y " + dropStart.y.ToString("F2") +
+                    " - DELTA 0.00 - NEXT 4 TO 16 - UNDO 1";
+                CaptureFrame(frame++, canvas, camera, board);
+                for (int i = 0; i < 28; i++)
                 {
-                    float t = Ease(i / 23f);
+                    float t = Ease(i / 27f);
                     falling.RectTransform.anchoredPosition = Vector2.LerpUnclamped(dropStart, dropEnd, t);
-                    falling.RectTransform.localScale = Vector3.one * Mathf.Lerp(0.84f, 1f, t);
                     CaptureFrame(frame++, canvas, camera, board);
                 }
 
-                caption.text = "ATERRIZAJE";
-                for (int i = 0; i < 12; i++)
+                caption.text = "LANDING - SFX SYNC";
+                for (int i = 0; i < 14; i++)
                 {
-                    falling.RectTransform.localScale = AnimationCoordinator.LandingSquashScale(i / 11f);
+                    falling.RectTransform.localScale = AnimationCoordinator.LandingSquashScale(i / 13f);
                     CaptureFrame(frame++, canvas, camera, board);
                 }
                 falling.RectTransform.localScale = Vector3.one;
 
-                caption.text = "FUSIÓN  +16";
+                caption.text = "MERGE V2 0.315s TO V3 0.252s - IMPACT + SFX";
                 TileView absorbed;
                 if (!board.TryGetTile(1L, out absorbed))
                     throw new InvalidOperationException("Motion validation merge tile is missing.");
                 Vector2 absorbedStart = absorbed.RectTransform.anchoredPosition;
                 Vector2 fusionPoint = falling.RectTransform.anchoredPosition;
-                Image[] particles = FindNamedPrefix<Image>(scene, "Particle_").Take(10).ToArray();
-                TMP_Text floatingScore = FindNamedPrefix<TMP_Text>(scene, "FloatingScore_").FirstOrDefault();
-                for (int i = 0; i < 18; i++)
+                for (int i = 0; i < 16; i++)
                 {
-                    float t = Ease(i / 17f);
+                    float t = Ease(i / 15f);
                     absorbed.RectTransform.anchoredPosition = Vector2.LerpUnclamped(absorbedStart, fusionPoint, t);
                     absorbed.RectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.12f, t);
                     falling.RectTransform.localScale = Vector3.one * (1f + Mathf.Sin(t * Mathf.PI) * 0.10f);
@@ -118,7 +132,7 @@ namespace NumberDrop.Editor
 
                 BoardState afterFirstMerge = CreateAfterFirstMergeBoard();
                 board.Synchronize(afterFirstMerge);
-                caption.text = "CASCADA  ×2";
+                caption.text = "CASCADE - WAVE 2 - PITCH +0.045";
                 TileView cascadeTile;
                 TileView cascadeAbsorbed;
                 if (!board.TryGetTile(9001L, out cascadeTile) || !board.TryGetTile(12L, out cascadeAbsorbed))
@@ -132,9 +146,9 @@ namespace NumberDrop.Editor
                     CaptureFrame(frame++, canvas, camera, board);
                 }
                 Vector2 secondStart = cascadeAbsorbed.RectTransform.anchoredPosition;
-                for (int i = 0; i < 18; i++)
+                for (int i = 0; i < 16; i++)
                 {
-                    float t = Ease(i / 17f);
+                    float t = Ease(i / 15f);
                     cascadeAbsorbed.RectTransform.anchoredPosition = Vector2.LerpUnclamped(secondStart, gravityEnd, t);
                     cascadeAbsorbed.RectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.12f, t);
                     cascadeTile.RectTransform.localScale = Vector3.one * (1f + Mathf.Sin(t * Mathf.PI) * 0.14f);
@@ -144,9 +158,24 @@ namespace NumberDrop.Editor
                 HideFeedback(particles, floatingScore);
                 BoardState afterCascade = CreateAfterCascadeBoard();
                 board.Synchronize(afterCascade);
-                Hold(8, ref frame, canvas, camera, board);
+                Hold(10, ref frame, canvas, camera, board);
 
-                caption.text = "UNDO";
+                caption.text = "INVALID COLUMN - NEXT 16 - RNG UNCHANGED";
+                board.Synchronize(CreateFullColumnBoard());
+                preview.Show(board.Layout, new BoardPosition(0, 2), false, new TileValue(4));
+                float invalidY = preview.RectTransform.anchoredPosition.y;
+                for (int i = 0; i < 18; i++)
+                {
+                    float t = i / 17f;
+                    preview.RectTransform.anchoredPosition =
+                        new Vector2(board.Layout.GetColumnCenterX(2) +
+                            Mathf.Sin(t * Mathf.PI * 5f) * (1f - t) * 7f, invalidY);
+                    CaptureFrame(frame++, canvas, camera, board);
+                }
+                preview.Hide();
+
+                caption.text = "UNDO - 3";
+                board.Synchronize(afterCascade);
                 TileView undoTile;
                 board.TryGetTile(9001L, out undoTile);
                 for (int i = 0; i < 12; i++)
@@ -154,10 +183,17 @@ namespace NumberDrop.Editor
                     if (undoTile != null) undoTile.RectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.72f, i / 11f);
                     CaptureFrame(frame++, canvas, camera, board);
                 }
+                board.Synchronize(CreateAfterFirstMergeBoard());
+                caption.text = "UNDO - 2";
+                Hold(16, ref frame, canvas, camera, board);
                 board.Synchronize(beforeDrop);
-                Hold(12, ref frame, canvas, camera, board);
+                caption.text = "UNDO - 1";
+                Hold(16, ref frame, canvas, camera, board);
+                board.Synchronize(new BoardState());
+                caption.text = "UNDO - 0 - INITIAL STATE";
+                Hold(16, ref frame, canvas, camera, board);
 
-                caption.text = "PAUSA";
+                caption.text = "PAUSE - UI OPEN SFX";
                 pause.Show();
                 CanvasGroup pauseGroup = pause.GetComponent<CanvasGroup>();
                 for (int i = 0; i < 16; i++)
@@ -168,7 +204,7 @@ namespace NumberDrop.Editor
                 Hold(18, ref frame, canvas, camera, board);
                 pause.Hide();
 
-                caption.text = "GAME OVER";
+                caption.text = "GAME OVER - GAME OVER SFX - UNDO AVAILABLE";
                 board.Synchronize(CreateFullBoard());
                 gameOver.Show(BigInteger.Parse("245760"));
                 CanvasGroup gameOverGroup = gameOver.GetComponent<CanvasGroup>();
@@ -177,7 +213,16 @@ namespace NumberDrop.Editor
                     if (gameOverGroup != null) gameOverGroup.alpha = Ease(i / 17f);
                     CaptureFrame(frame++, canvas, camera, board);
                 }
-                Hold(26, ref frame, canvas, camera, board);
+                Hold(18, ref frame, canvas, camera, board);
+                gameOver.Hide();
+                board.Synchronize(beforeDrop);
+                caption.text = "UNDO FROM GAME OVER - GAME RESTORED";
+                Hold(24, ref frame, canvas, camera, board);
+
+                caption.text = "SETTINGS - BUTTON / TOGGLE SFX";
+                settings.Show();
+                Hold(24, ref frame, canvas, camera, board);
+                settings.Hide();
             }
             finally
             {
@@ -187,6 +232,7 @@ namespace NumberDrop.Editor
                 canvas.worldCamera = originalCamera;
                 canvas.renderMode = originalMode;
                 RenderTexture.active = null;
+                ReleaseCaptureBuffers();
             }
 
             Debug.Log("Number Drop motion validation captured " + frame + " Unity frames at " +
@@ -241,6 +287,22 @@ namespace NumberDrop.Editor
             return board;
         }
 
+        private static BoardState CreateFullColumnBoard()
+        {
+            BoardState board = CreateAfterCascadeBoard();
+            long id = 200L;
+            for (int row = 0; row < 8; row++)
+            {
+                TileState ignored;
+                if (board.TryGetTile(new BoardPosition(row, 2), out ignored)) continue;
+                board.PlaceTile(new TileState(
+                    id++,
+                    new TileValue((row & 1) == 0 ? 2 : 4),
+                    new BoardPosition(row, 2)));
+            }
+            return board;
+        }
+
         private static void SetFeedback(Image[] particles, TMP_Text label, Vector2 origin, float t, string points)
         {
             float fade = 1f - t;
@@ -276,25 +338,49 @@ namespace NumberDrop.Editor
         private static void CaptureFrame(int index, Canvas canvas, Camera camera, BoardView board)
         {
             string assetPath = Path.Combine(OutputFolder, "frame_" + index.ToString("D4") + ".png");
-            RenderTexture renderTexture = new RenderTexture(Resolution.x, Resolution.y, 24, RenderTextureFormat.ARGB32);
-            renderTexture.name = "NumberDropMotion_" + index.ToString("D4");
-            renderTexture.Create();
-            camera.targetTexture = renderTexture;
+            if (_captureTarget == null || _captureImage == null)
+                throw new InvalidOperationException("Motion capture buffers were not initialized.");
+
+            camera.targetTexture = _captureTarget;
             Canvas.ForceUpdateCanvases();
             board.RefreshLayout(true);
             camera.Render();
 
             RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = renderTexture;
-            Texture2D image = new Texture2D(Resolution.x, Resolution.y, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0f, 0f, Resolution.x, Resolution.y), 0, 0, false);
-            image.Apply(false, false);
-            File.WriteAllBytes(Path.GetFullPath(assetPath), image.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(image);
+            RenderTexture.active = _captureTarget;
+            _captureImage.ReadPixels(new Rect(0f, 0f, Resolution.x, Resolution.y), 0, 0, false);
+            File.WriteAllBytes(Path.GetFullPath(assetPath), _captureImage.EncodeToPNG());
             RenderTexture.active = previous;
             camera.targetTexture = null;
-            renderTexture.Release();
-            UnityEngine.Object.DestroyImmediate(renderTexture);
+        }
+
+        private static void CreateCaptureBuffers()
+        {
+            ReleaseCaptureBuffers();
+            _captureTarget = new RenderTexture(Resolution.x, Resolution.y, 24, RenderTextureFormat.ARGB32)
+            {
+                name = "NumberDropMotionCapture"
+            };
+            _captureTarget.Create();
+            _captureImage = new Texture2D(Resolution.x, Resolution.y, TextureFormat.RGB24, false)
+            {
+                name = "NumberDropMotionCapture"
+            };
+        }
+
+        private static void ReleaseCaptureBuffers()
+        {
+            if (_captureImage != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_captureImage);
+                _captureImage = null;
+            }
+            if (_captureTarget != null)
+            {
+                _captureTarget.Release();
+                UnityEngine.Object.DestroyImmediate(_captureTarget);
+                _captureTarget = null;
+            }
         }
 
         private static float Ease(float value)

@@ -17,6 +17,7 @@ namespace NumberDrop.Presentation
 
         public int Rows { get { return _rows; } }
         public int Columns { get { return _columns; } }
+        public Vector2 Spacing { get { return _spacing; } }
         public Vector2 CellSize { get { return _cellSize; } }
         public Vector2 ContentSize { get { return _contentSize; } }
 
@@ -67,6 +68,26 @@ namespace NumberDrop.Presentation
             return new Vector2(
                 left + position.Column * (_cellSize.x + _spacing.x),
                 top - position.Row * (_cellSize.y + _spacing.y));
+        }
+
+        public float GetColumnCenterX(int column)
+        {
+            if (column < 0 || column >= _columns)
+                throw new ArgumentOutOfRangeException(nameof(column));
+            float left = -_contentSize.x * 0.5f + _cellSize.x * 0.5f;
+            return left + column * (_cellSize.x + _spacing.x);
+        }
+
+        public float GetColumnBoundaryX(int boundary)
+        {
+            if (boundary <= 0 || boundary >= _columns)
+                throw new ArgumentOutOfRangeException(nameof(boundary));
+            return (GetColumnCenterX(boundary - 1) + GetColumnCenterX(boundary)) * 0.5f;
+        }
+
+        public Vector2 GetStagingLocalPosition(int column)
+        {
+            return new Vector2(GetColumnCenterX(column), 0f);
         }
 
         public int GetColumnAtLocal(Vector2 localPoint)

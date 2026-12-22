@@ -29,8 +29,32 @@ namespace NumberDrop.Editor
         public const string TilePrefabPath = "Assets/_NumberDrop/Prefabs/TileView.prefab";
         public const string RoundedSpritePath = "Assets/_NumberDrop/Art/Generated/RoundedPanel.png";
         public const string TileSpritePath = "Assets/_NumberDrop/Art/Generated/ArcadeBlockSquare.png";
+        public const string CircleSpritePath = "Assets/_NumberDrop/Art/Generated/CircleButton.png";
         public const string BackdropSpritePath = "Assets/_NumberDrop/Art/Generated/DeepNavyBackdrop.png";
+        public const string DangerGradientSpritePath = "Assets/_NumberDrop/Art/Generated/DangerTopGradient.png";
+        public const string DropTrailSpritePath = "Assets/_NumberDrop/Art/Generated/DropTrailGradient.png";
+        public const string SoftGlowSpritePath = "Assets/_NumberDrop/Art/Generated/SoftGlowCircle.png";
+        public const string ShockwaveRingSpritePath = "Assets/_NumberDrop/Art/Generated/ShockwaveRing.png";
+        public const string IconBackSpritePath = "Assets/_NumberDrop/Art/Generated/IconBack.png";
+        public const string IconRestartSpritePath = "Assets/_NumberDrop/Art/Generated/IconRestart.png";
+        public const string IconUndoSpritePath = "Assets/_NumberDrop/Art/Generated/IconUndo.png";
+        public const string IconCrownSpritePath = "Assets/_NumberDrop/Art/Generated/IconCrown.png";
+        public const string IconHomeSpritePath = "Assets/_NumberDrop/Art/Generated/IconHome.png";
+        public const string IconTrophySpritePath = "Assets/_NumberDrop/Art/Generated/IconTrophy.png";
+        public const string SfxFolder = "Assets/_NumberDrop/Audio/SFX";
         private static VisualTheme _activeTheme;
+        private static Sprite _dangerGradientSprite;
+        private static Sprite _dropTrailSprite;
+        private static Sprite _softGlowSprite;
+        private static Sprite _shockwaveRingSprite;
+        private static Sprite _iconBackSprite;
+        private static Sprite _iconRestartSprite;
+        private static Sprite _iconUndoSprite;
+        private static Sprite _iconCrownSprite;
+        private static Sprite _iconHomeSprite;
+        private static Sprite _iconTrophySprite;
+
+        private static bool _suppressDialogs;
 
         [MenuItem("Tools/Number Drop/Build or Repair Project")]
         public static void BuildAll()
@@ -41,17 +65,46 @@ namespace NumberDrop.Editor
             GameConfig gameConfig = CreateDefaultConfigInternal(report);
             Sprite rounded = EnsureRoundedSprite(report);
             Sprite tileSprite = EnsureTileSprite(report);
+            Sprite circle = EnsureCircleSprite(report);
             Sprite backdrop = EnsureBackdropSprite(report);
+            _dangerGradientSprite = EnsureDangerGradientSprite(report);
+            _dropTrailSprite = EnsureDropTrailSprite(report);
+            _softGlowSprite = EnsureSoftGlowSprite(report);
+            _shockwaveRingSprite = EnsureShockwaveRingSprite(report);
+            _iconBackSprite = EnsureBackIconSprite(report);
+            _iconRestartSprite = EnsureRestartIconSprite(report);
+            _iconUndoSprite = EnsureUndoIconSprite(report);
+            _iconCrownSprite = EnsureCrownIconSprite(report);
+            _iconHomeSprite = EnsureHomeIconSprite(report);
+            _iconTrophySprite = EnsureTrophyIconSprite(report);
+            EnsureAudioClips(gameConfig.Audio, report);
             TileView tilePrefab = BuildTilePrefab(tileSprite, gameConfig.VisualTheme, report);
             BuildBootScene(gameConfig, report);
-            BuildGameScene(gameConfig, tilePrefab, rounded, tileSprite, backdrop, report);
+            BuildGameScene(gameConfig, tilePrefab, rounded, tileSprite, circle, backdrop, report);
             ConfigureBuildSettings(report);
             ConfigurePlayerSettings(report);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             string message = "Number Drop setup completed.\n\n" + string.Join("\n", report.ToArray());
             Debug.Log(message);
-            if (!UnityEngine.Application.isBatchMode) EditorUtility.DisplayDialog("Number Drop", message, "OK");
+            if (!UnityEngine.Application.isBatchMode && !_suppressDialogs)
+                EditorUtility.DisplayDialog("Number Drop", message, "OK");
+        }
+
+        public static void BuildValidateAndCaptureUnattended()
+        {
+            _suppressDialogs = true;
+            try
+            {
+                BuildAll();
+                NumberDropProjectValidator.ValidateAllBatch();
+                NumberDropVisualValidation.CaptureReferenceComparisonBatch();
+                NumberDropVisualValidation.CaptureScreenshotsBatch();
+            }
+            finally
+            {
+                _suppressDialogs = false;
+            }
         }
 
         [MenuItem("Tools/Number Drop/Create Default Config")]
@@ -109,9 +162,13 @@ namespace NumberDrop.Editor
             EnsureAssetFolder("Assets/_NumberDrop/Documentation/Screenshots/RedesignV2", report);
             EnsureAssetFolder("Assets/_NumberDrop/Documentation/Screenshots/RedesignV2/Before", report);
             EnsureAssetFolder("Assets/_NumberDrop/Documentation/Screenshots/RedesignV2/After", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Documentation/Screenshots/FlatStagingAudioUndoV3", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Documentation/Screenshots/ReferenceRedesignV4", report);
             EnsureAssetFolder("Assets/_NumberDrop/Documentation/Video", report);
             EnsureAssetFolder("Assets/_NumberDrop/Prefabs", report);
             EnsureAssetFolder("Assets/_NumberDrop/Art/Generated", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Audio", report);
+            EnsureAssetFolder(SfxFolder, report);
         }
 
         private static void EnsureTmpResources(List<string> report)
@@ -132,11 +189,15 @@ namespace NumberDrop.Editor
             AudioConfig audio = GetOrCreate<AudioConfig>(ConfigFolder + "/AudioConfig.asset", value => value.ApplyDefaults(), report);
             MobileConfig mobile = GetOrCreate<MobileConfig>(ConfigFolder + "/MobileConfig.asset", value => value.ApplyDefaults(), report);
             board.ApplyVisualDefaults();
+            animation.ApplyDefaults();
             visual.ApplyDefaults();
+            audio.ApplyDefaults();
             visual.SetPrimaryFontIfMissing(AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset"));
             EditorUtility.SetDirty(board);
+            EditorUtility.SetDirty(animation);
             EditorUtility.SetDirty(visual);
+            EditorUtility.SetDirty(audio);
             GameConfig root = GetOrCreate<GameConfig>(GameConfigPath, null, report);
             root.SetReferencesIfMissing(board, generator, scoring, animation, visual, audio, mobile);
             EditorUtility.SetDirty(root);
@@ -194,29 +255,26 @@ namespace NumberDrop.Editor
         {
             const int width = 432;
             const int height = 960;
+            const int cell = 24;
             Texture2D texture = new Texture2D(width, height, TextureFormat.RGB24, false);
-            Color top = new Color(0.067f, 0.075f, 0.106f, 1f);
-            Color bottom = new Color(0.018f, 0.023f, 0.038f, 1f);
+            Color baseA = new Color(0.090f, 0.094f, 0.112f, 1f); // #17181D
+            Color baseB = new Color(0.085f, 0.089f, 0.106f, 1f); // ultra-subtle checkerboard step
             for (int y = 0; y < height; y++)
             {
                 float vertical = y / (float)(height - 1);
+                int gy = y / cell;
                 for (int x = 0; x < width; x++)
                 {
-                    float horizontal = x / (float)(width - 1);
-                    Color color = Color.Lerp(bottom, top, vertical);
-                    float vignette = Mathf.Clamp01((Mathf.Abs(horizontal - 0.5f) * 1.55f) +
-                                                   (Mathf.Abs(vertical - 0.5f) * 0.72f));
-                    color *= Mathf.Lerp(1f, 0.70f, vignette * vignette);
-                    float diagonal = Mathf.Clamp01(1f - Mathf.Abs((horizontal * 1.25f + vertical) - 1.12f) * 5.2f);
-                    Color accent = new Color(0.08f, 0.22f, 0.38f, 1f);
-                    color = Color.Lerp(color, accent, diagonal * 0.055f);
-                    texture.SetPixel(x, y, color);
+                    int gx = x / cell;
+                    Color color = ((gx + gy) & 1) == 0 ? baseA : baseB;
+                    float shade = Mathf.Lerp(0.95f, 1.01f, vertical);
+                    texture.SetPixel(x, y, color * shade);
                 }
             }
             texture.Apply();
             File.WriteAllBytes(Path.GetFullPath(BackdropSpritePath), texture.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(texture);
-            report.Add("Created static navy gradient backdrop with subtle vignette.");
+            report.Add("Created reference charcoal backdrop with subtle checkerboard.");
             AssetDatabase.ImportAsset(BackdropSpritePath, ImportAssetOptions.ForceSynchronousImport);
             TextureImporter importer = AssetImporter.GetAtPath(BackdropSpritePath) as TextureImporter;
             if (importer != null)
@@ -230,8 +288,327 @@ namespace NumberDrop.Editor
                 importer.maxTextureSize = 2048;
                 importer.SaveAndReimport();
             }
-            report.Add("Verified static deep-navy V2 backdrop.");
+            report.Add("Verified static charcoal reference-style backdrop.");
             return AssetDatabase.LoadAssetAtPath<Sprite>(BackdropSpritePath);
+        }
+
+        private static Sprite SaveGeneratedSprite(string path, Texture2D texture, float ppu, bool clamp = true)
+        {
+            texture.Apply();
+            File.WriteAllBytes(Path.GetFullPath(path), texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = ppu;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.wrapMode = clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        private static Sprite EnsureDangerGradientSprite(List<string> report)
+        {
+            const int w = 4;
+            const int h = 64;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color red = new Color(0.42f, 0.13f, 0.12f, 1f);
+            for (int y = 0; y < h; y++)
+            {
+                float t = y / (float)(h - 1); // 0 = bottom, 1 = top
+                float a = Mathf.Pow(t, 2.2f) * 0.34f;
+                Color c = new Color(red.r, red.g, red.b, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            report.Add("Generated smooth vertical danger top gradient sprite.");
+            return SaveGeneratedSprite(DangerGradientSpritePath, tex, 64f);
+        }
+
+        private static Sprite EnsureDropTrailSprite(List<string> report)
+        {
+            const int w = 4;
+            const int h = 64;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+            {
+                float t = 1f - y / (float)(h - 1); // 1 at bottom (tile edge), 0 at top
+                float a = Mathf.Pow(t, 1.45f);
+                Color c = new Color(1f, 1f, 1f, a);
+                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
+            }
+            report.Add("Generated vertical drop trail gradient sprite.");
+            return SaveGeneratedSprite(DropTrailSpritePath, tex, 64f);
+        }
+
+        private static Sprite EnsureSoftGlowSprite(List<string> report)
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            float maxR = size * 0.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), center) / maxR;
+                    float a = Mathf.Clamp01(1f - d);
+                    a = a * a;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            report.Add("Generated soft radial glow sprite for merge bloom.");
+            return SaveGeneratedSprite(SoftGlowSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureShockwaveRingSprite(List<string> report)
+        {
+            const int size = 128;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2 center = new Vector2((size - 1) * 0.5f, (size - 1) * 0.5f);
+            float ringR = size * 0.40f;
+            float ringHalfW = size * 0.045f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float r = Vector2.Distance(new Vector2(x, y), center);
+                    float ring = Mathf.Clamp01(1f - Mathf.Abs(r - ringR) / ringHalfW);
+                    float halo = Mathf.Clamp01(1f - Mathf.Abs(r - ringR) / (size * 0.13f)) * 0.45f;
+                    float a = Mathf.Clamp01(ring * ring + halo * halo);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            report.Add("Generated golden shockwave ring sprite for COMBO xN!.");
+            return SaveGeneratedSprite(ShockwaveRingSpritePath, tex, size);
+        }
+
+        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 0.0001f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        private static bool PointInTriangle(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
+            float d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y);
+            float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
+            bool hasNeg = d1 < 0f || d2 < 0f || d3 < 0f;
+            bool hasPos = d1 > 0f || d2 > 0f || d3 > 0f;
+            return !(hasNeg && hasPos);
+        }
+
+        private static float TriangleEdgeDistance(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            float d = Mathf.Min(DistanceToSegment(p, a, b), Mathf.Min(DistanceToSegment(p, b, c), DistanceToSegment(p, c, a)));
+            return PointInTriangle(p, a, b, c) ? -d : d;
+        }
+
+        private static Sprite EnsureBackIconSprite(List<string> report)
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2 tip = new Vector2(21f, 32f);
+            Vector2 top = new Vector2(40f, 49f);
+            Vector2 bot = new Vector2(40f, 15f);
+            const float halfStroke = 4.5f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float d = Mathf.Min(DistanceToSegment(p, tip, top), DistanceToSegment(p, tip, bot));
+                    float a = Mathf.Clamp01(halfStroke + 0.7f - d);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            report.Add("Generated crisp back chevron icon sprite.");
+            return SaveGeneratedSprite(IconBackSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureRestartIconSprite(List<string> report)
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2 center = new Vector2(32f, 32f);
+            const float ringR = 17.5f;
+            const float halfStroke = 3.4f;
+            // Clean open clockwise circular arrow: gap from -15 deg to +65 deg (80 deg opening)
+            // Arrowhead at +65 deg pointing clockwise (down-right)
+            float headAngle = 62f * Mathf.Deg2Rad;
+            Vector2 headBase = center + new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle)) * ringR;
+            Vector2 tangent = new Vector2(Mathf.Sin(headAngle), -Mathf.Cos(headAngle)); // clockwise
+            Vector2 radial = new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle));
+            Vector2 triA = headBase + tangent * 10.5f;
+            Vector2 triB = headBase - tangent * 3.5f + radial * 8.2f;
+            Vector2 triC = headBase - tangent * 3.5f - radial * 8.2f;
+            float gapStart = 350f;
+            float gapEnd = 62f;
+            Vector2 capEnd = center + new Vector2(Mathf.Cos(gapStart * Mathf.Deg2Rad), Mathf.Sin(gapStart * Mathf.Deg2Rad)) * ringR;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    Vector2 v = p - center;
+                    float r = v.magnitude;
+                    float deg = Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg;
+                    if (deg < 0f) deg += 360f;
+                    bool inGap = deg > gapStart || deg < gapEnd;
+                    float dArc = !inGap ? Mathf.Abs(r - ringR) : 99f;
+                    float dRing = Mathf.Min(dArc, Vector2.Distance(p, capEnd)) - halfStroke;
+                    float dTri = TriangleEdgeDistance(p, triA, triB, triC) - 0.5f;
+                    float d = Mathf.Min(dRing, dTri);
+                    float a = Mathf.Clamp01(0.75f - d);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            report.Add("Generated crisp circular restart arrow icon sprite.");
+            return SaveGeneratedSprite(IconRestartSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureUndoIconSprite(List<string> report)
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            // U-turn curved arrow pointing left at top, curving down to bottom-right
+            const float halfStroke = 3.8f;
+            Vector2 arcCenter = new Vector2(36f, 29f);
+            const float arcR = 11.5f;
+            Vector2 topStart = new Vector2(21f, 40.5f);
+            Vector2 topEnd = new Vector2(36f, 40.5f);
+            Vector2 botStart = new Vector2(25f, 17.5f);
+            Vector2 botEnd = new Vector2(36f, 17.5f);
+            // Left-pointing arrowhead centered at (19, 40.5)
+            Vector2 triA = new Vector2(11.5f, 40.5f);
+            Vector2 triB = new Vector2(25f, 51f);
+            Vector2 triC = new Vector2(25f, 30f);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    float dTop = DistanceToSegment(p, topStart, topEnd) - halfStroke;
+                    float dBot = DistanceToSegment(p, botStart, botEnd) - halfStroke;
+                    float dArc = 99f;
+                    if (p.x >= arcCenter.x)
+                        dArc = Mathf.Abs(Vector2.Distance(p, arcCenter) - arcR) - halfStroke;
+                    float dTri = TriangleEdgeDistance(p, triA, triB, triC) - 0.6f;
+                    float d = Mathf.Min(Mathf.Min(dTop, dBot), Mathf.Min(dArc, dTri));
+                    float a = Mathf.Clamp01(0.75f - d);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            report.Add("Generated curved U-turn undo arrow icon sprite.");
+            return SaveGeneratedSprite(IconUndoSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureCrownIconSprite(List<string> report)
+        {
+            const int w = 64;
+            const int h = 48;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    bool inside =
+                        (p.x >= 10f && p.x <= 54f && p.y >= 8f && p.y <= 18f) ||
+                        PointInTriangle(p, new Vector2(10f, 16f), new Vector2(12f, 38f), new Vector2(27f, 16f)) ||
+                        PointInTriangle(p, new Vector2(20f, 16f), new Vector2(32f, 42f), new Vector2(44f, 16f)) ||
+                        PointInTriangle(p, new Vector2(37f, 16f), new Vector2(52f, 38f), new Vector2(54f, 16f));
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, inside ? 1f : 0f));
+                }
+            }
+            report.Add("Generated crown watermark sprite.");
+            return SaveGeneratedSprite(IconCrownSpritePath, tex, 64f);
+        }
+
+        private static Sprite EnsureHomeIconSprite(List<string> report)
+        {
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Vector2 roofTop = new Vector2(32f, 52f);
+            Vector2 roofLeft = new Vector2(10f, 33f);
+            Vector2 roofRight = new Vector2(54f, 33f);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    bool roof = PointInTriangle(p, roofTop, roofLeft, roofRight);
+                    bool body = p.x >= 16f && p.x <= 48f && p.y >= 12f && p.y <= 35f;
+                    bool door = p.x >= 27f && p.x <= 37f && p.y >= 12f && p.y <= 25f;
+                    bool filled = (roof || body) && !door;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, filled ? 1f : 0f));
+                }
+            }
+            report.Add("Generated crisp home icon sprite.");
+            return SaveGeneratedSprite(IconHomeSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureTrophyIconSprite(List<string> report)
+        {
+            const int size = 48;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    bool cupTop = p.x >= 13f && p.x <= 35f && p.y >= 24f && p.y <= 40f;
+                    bool cupBowl = Vector2.Distance(p, new Vector2(24f, 26f)) <= 11f && p.y <= 26f;
+                    bool stem = p.x >= 21f && p.x <= 27f && p.y >= 11f && p.y <= 18f;
+                    bool baseFoot = p.x >= 15f && p.x <= 33f && p.y >= 7f && p.y <= 12f;
+                    bool leftHandle = Mathf.Abs(Vector2.Distance(p, new Vector2(13f, 32f)) - 5.5f) <= 1.8f && p.x <= 13f;
+                    bool rightHandle = Mathf.Abs(Vector2.Distance(p, new Vector2(35f, 32f)) - 5.5f) <= 1.8f && p.x >= 35f;
+                    bool filled = cupTop || cupBowl || stem || baseFoot || leftHandle || rightHandle;
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, filled ? 1f : 0f));
+                }
+            }
+            report.Add("Generated crisp trophy icon sprite.");
+            return SaveGeneratedSprite(IconTrophySpritePath, tex, size);
+        }
+
+        private static Sprite EnsureCircleSprite(List<string> report)
+        {
+            const int size = 64;
+            const float radius = 31f;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float distance = Vector2.Distance(
+                        new Vector2(x + 0.5f, y + 0.5f),
+                        new Vector2(size * 0.5f, size * 0.5f));
+                    float alpha = Mathf.Clamp01(radius + 0.75f - distance);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                }
+            }
+            texture.Apply();
+            File.WriteAllBytes(Path.GetFullPath(CircleSpritePath), texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(CircleSpritePath, ImportAssetOptions.ForceSynchronousImport);
+            TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(CircleSpritePath);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.spritePixelsPerUnit = size;
+            importer.mipmapEnabled = false;
+            importer.alphaIsTransparency = true;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.SaveAndReimport();
+            report.Add("Verified circular sprite for reference-style icon controls.");
+            return AssetDatabase.LoadAssetAtPath<Sprite>(CircleSpritePath);
         }
 
         private static Sprite EnsureTileSprite(List<string> report)
@@ -277,6 +654,143 @@ namespace NumberDrop.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(TileSpritePath);
         }
 
+        private static void EnsureAudioClips(AudioConfig config, List<string> report)
+        {
+            if (config == null) throw new InvalidOperationException("AudioConfig is required.");
+            Array cues = Enum.GetValues(typeof(SfxCue));
+            for (int i = 0; i < cues.Length; i++)
+            {
+                SfxCue cue = (SfxCue)cues.GetValue(i);
+                string path = SfxFolder + "/" + GetCueFileName(cue) + ".wav";
+                byte[] bytes = CreateSfxWav(cue);
+                string absolute = Path.GetFullPath(path);
+                bool write = !File.Exists(absolute) ||
+                    !ByteArraysEqual(File.ReadAllBytes(absolute), bytes);
+                if (write) File.WriteAllBytes(absolute, bytes);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                AudioImporter importer = AssetImporter.GetAtPath(path) as AudioImporter;
+                if (importer != null)
+                {
+                    importer.forceToMono = true;
+                    importer.loadInBackground = false;
+                    AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+                    settings.loadType = AudioClipLoadType.DecompressOnLoad;
+                    settings.compressionFormat = AudioCompressionFormat.PCM;
+                    settings.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+                    settings.sampleRateOverride = 22050;
+                    settings.preloadAudioData = true;
+                    importer.defaultSampleSettings = settings;
+                    importer.SaveAndReimport();
+                }
+                config.SetClip(cue, AssetDatabase.LoadAssetAtPath<AudioClip>(path));
+            }
+            EditorUtility.SetDirty(config);
+            report.Add("Generated and assigned 16 original mobile SFX clips.");
+        }
+
+        private static string GetCueFileName(SfxCue cue)
+        {
+            switch (cue)
+            {
+                case SfxCue.DropStart: return "drop-start";
+                case SfxCue.Landing: return "landing";
+                case SfxCue.Merge: return "merge";
+                case SfxCue.Cascade: return "cascade";
+                case SfxCue.MergeBig: return "merge-big";
+                case SfxCue.Invalid: return "invalid";
+                case SfxCue.Undo: return "undo";
+                case SfxCue.Restart: return "restart";
+                case SfxCue.GameOver: return "game-over";
+                case SfxCue.NewRecord: return "new-record";
+                case SfxCue.UiPress: return "ui-press";
+                case SfxCue.OverlayOpen: return "overlay-open";
+                case SfxCue.OverlayClose: return "overlay-close";
+                case SfxCue.Confirm: return "confirm";
+                case SfxCue.Cancel: return "cancel";
+                case SfxCue.OptionChanged: return "option-changed";
+                default: return cue.ToString().ToLowerInvariant();
+            }
+        }
+
+        private static byte[] CreateSfxWav(SfxCue cue)
+        {
+            const int sampleRate = 22050;
+            float duration;
+            float startFrequency;
+            float endFrequency;
+            float harmonic;
+            float noise;
+            switch (cue)
+            {
+                case SfxCue.DropStart: duration = 0.16f; startFrequency = 620f; endFrequency = 270f; harmonic = 0.16f; noise = 0.01f; break;
+                case SfxCue.Landing: duration = 0.11f; startFrequency = 150f; endFrequency = 88f; harmonic = 0.10f; noise = 0.18f; break;
+                case SfxCue.Merge: duration = 0.18f; startFrequency = 360f; endFrequency = 690f; harmonic = 0.22f; noise = 0.01f; break;
+                case SfxCue.Cascade: duration = 0.17f; startFrequency = 470f; endFrequency = 820f; harmonic = 0.24f; noise = 0.01f; break;
+                case SfxCue.MergeBig: duration = 0.22f; startFrequency = 330f; endFrequency = 940f; harmonic = 0.30f; noise = 0.02f; break;
+                case SfxCue.Invalid: duration = 0.12f; startFrequency = 190f; endFrequency = 135f; harmonic = 0.08f; noise = 0.08f; break;
+                case SfxCue.Undo: duration = 0.22f; startFrequency = 720f; endFrequency = 250f; harmonic = 0.18f; noise = 0.015f; break;
+                case SfxCue.Restart: duration = 0.20f; startFrequency = 260f; endFrequency = 560f; harmonic = 0.20f; noise = 0.02f; break;
+                case SfxCue.GameOver: duration = 0.42f; startFrequency = 420f; endFrequency = 120f; harmonic = 0.16f; noise = 0.01f; break;
+                case SfxCue.NewRecord: duration = 0.38f; startFrequency = 440f; endFrequency = 980f; harmonic = 0.28f; noise = 0.005f; break;
+                case SfxCue.UiPress: duration = 0.065f; startFrequency = 560f; endFrequency = 430f; harmonic = 0.10f; noise = 0.02f; break;
+                case SfxCue.OverlayOpen: duration = 0.13f; startFrequency = 320f; endFrequency = 520f; harmonic = 0.14f; noise = 0.005f; break;
+                case SfxCue.OverlayClose: duration = 0.12f; startFrequency = 510f; endFrequency = 300f; harmonic = 0.14f; noise = 0.005f; break;
+                case SfxCue.Confirm: duration = 0.12f; startFrequency = 430f; endFrequency = 710f; harmonic = 0.18f; noise = 0.005f; break;
+                case SfxCue.Cancel: duration = 0.10f; startFrequency = 350f; endFrequency = 210f; harmonic = 0.10f; noise = 0.015f; break;
+                default: duration = 0.085f; startFrequency = 480f; endFrequency = 600f; harmonic = 0.12f; noise = 0.008f; break;
+            }
+
+            int sampleCount = Mathf.CeilToInt(duration * sampleRate);
+            short[] samples = new short[sampleCount];
+            double phase = 0d;
+            uint noiseState = 0x9E3779B9u ^ (uint)cue * 747796405u;
+            for (int i = 0; i < sampleCount; i++)
+            {
+                float normalized = i / (float)Mathf.Max(1, sampleCount - 1);
+                float frequency = Mathf.Lerp(startFrequency, endFrequency, normalized);
+                phase += Math.PI * 2d * frequency / sampleRate;
+                float attack = Mathf.Clamp01(i / (sampleRate * 0.006f));
+                float release = Mathf.Clamp01((sampleCount - 1 - i) / (sampleRate * 0.045f));
+                float envelope = attack * release * (1f - normalized * 0.18f);
+                float tone = (float)Math.Sin(phase) +
+                    harmonic * (float)Math.Sin(phase * 2.01d);
+                noiseState = noiseState * 1664525u + 1013904223u;
+                float random = ((noiseState >> 8) / 16777215f) * 2f - 1f;
+                float sample = Mathf.Clamp(tone * 0.24f + random * noise, -0.92f, 0.92f) * envelope;
+                samples[i] = (short)Mathf.RoundToInt(sample * short.MaxValue);
+            }
+
+            using (MemoryStream stream = new MemoryStream(44 + samples.Length * 2))
+            using (BinaryWriter writer = new BinaryWriter(stream))
+            {
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+                writer.Write(36 + samples.Length * 2);
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"));
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("fmt "));
+                writer.Write(16);
+                writer.Write((short)1);
+                writer.Write((short)1);
+                writer.Write(sampleRate);
+                writer.Write(sampleRate * 2);
+                writer.Write((short)2);
+                writer.Write((short)16);
+                writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+                writer.Write(samples.Length * 2);
+                for (int i = 0; i < samples.Length; i++) writer.Write(samples[i]);
+                writer.Flush();
+                return stream.ToArray();
+            }
+        }
+
+        private static bool ByteArraysEqual(byte[] left, byte[] right)
+        {
+            if (ReferenceEquals(left, right)) return true;
+            if (left == null || right == null || left.Length != right.Length) return false;
+            for (int i = 0; i < left.Length; i++)
+                if (left[i] != right[i]) return false;
+            return true;
+        }
+
         private static TileView BuildTilePrefab(Sprite tileSprite, VisualTheme theme, List<string> report)
         {
             GameObject root;
@@ -288,28 +802,13 @@ namespace NumberDrop.Editor
             image.sprite = tileSprite;
             image.type = Image.Type.Sliced;
             image.raycastTarget = false;
-            Shadow shadow = EnsureSingleComponent<Shadow>(root, report);
-            shadow.effectColor = theme.Shadow;
-            shadow.effectDistance = new Vector2(0f, -2.5f);
-            shadow.useGraphicAlpha = true;
-            Outline outline = EnsureSingleComponent<Outline>(root, report);
-            outline.effectColor = new Color(0.02f, 0.025f, 0.04f, 0.78f);
-            outline.effectDistance = new Vector2(1.25f, -1.25f);
-            outline.useGraphicAlpha = true;
+            Shadow oldShadow = root.GetComponent<Shadow>();
+            if (oldShadow != null) UnityEngine.Object.DestroyImmediate(oldShadow);
+            Outline oldOutline = root.GetComponent<Outline>();
+            if (oldOutline != null) UnityEngine.Object.DestroyImmediate(oldOutline);
             CanvasGroup group = EnsureSingleComponent<CanvasGroup>(root, report);
-            GameObject highlightObject = EnsureChild(root, "Highlight", true, report);
-            SetAnchors(highlightObject, new Vector2(0.10f, 0.73f), new Vector2(0.90f, 0.90f), Vector2.zero, Vector2.zero);
-            Image highlight = EnsureSingleComponent<Image>(highlightObject, report);
-            highlight.sprite = tileSprite;
-            highlight.type = Image.Type.Sliced;
-            highlight.color = new Color(1f, 1f, 1f, theme.TileHighlightOpacity);
-            highlight.raycastTarget = false;
-            GameObject topEdgeObject = EnsureChild(root, "TopEdge", true, report);
-            SetAnchors(topEdgeObject, new Vector2(0.14f, 0.84f), new Vector2(0.86f, 0.885f), Vector2.zero, Vector2.zero);
-            Image topEdge = EnsureSingleComponent<Image>(topEdgeObject, report);
-            topEdge.sprite = null;
-            topEdge.color = new Color(1f, 1f, 1f, 0.22f);
-            topEdge.raycastTarget = false;
+            RemoveDirectChild(root, "Highlight", report);
+            RemoveDirectChild(root, "TopEdge", report);
             GameObject labelObject = EnsureChild(root, "ValueLabel", true, report);
             StretchToParent(labelObject.GetComponent<RectTransform>());
             labelObject.transform.SetAsLastSibling();
@@ -321,7 +820,7 @@ namespace NumberDrop.Editor
             label.fontSizeMax = theme.TileFontSize;
             label.margin = new Vector4(4f, 1f, 4f, 1f);
             TileView tile = EnsureSingleComponent<TileView>(root, report);
-            tile.Configure(rect, image, label, group, highlight);
+            tile.Configure(rect, image, label, group);
             PrefabUtility.SaveAsPrefabAsset(root, TilePrefabPath);
             if (existed) PrefabUtility.UnloadPrefabContents(root); else UnityEngine.Object.DestroyImmediate(root);
             report.Add("Verified pooled TileView prefab.");
@@ -343,7 +842,14 @@ namespace NumberDrop.Editor
             report.Add("Verified structural Boot scene.");
         }
 
-        private static void BuildGameScene(GameConfig gameConfig, TileView tilePrefab, Sprite rounded, Sprite tileSprite, Sprite backdrop, List<string> report)
+        private static void BuildGameScene(
+            GameConfig gameConfig,
+            TileView tilePrefab,
+            Sprite rounded,
+            Sprite tileSprite,
+            Sprite circle,
+            Sprite backdrop,
+            List<string> report)
         {
             _activeTheme = gameConfig.VisualTheme;
             Scene scene = OpenOrCreateScene(GameScenePath, report);
@@ -389,30 +895,33 @@ namespace NumberDrop.Editor
             GameObject gameRoot = EnsureChild(safeArea, "GameRoot", true, report);
             StretchToParent(gameRoot.GetComponent<RectTransform>());
             GameObject headerRoot = EnsureChild(gameRoot, "HeaderRoot", true, report);
-            SetAnchors(headerRoot, new Vector2(0.04f, 0.855f), new Vector2(0.96f, 0.98f), Vector2.zero, Vector2.zero);
+            SetAnchors(headerRoot, new Vector2(0.04f, 0.785f), new Vector2(0.96f, 0.965f), Vector2.zero, Vector2.zero);
             GameObject nextRoot = EnsureChild(gameRoot, "NextTileRoot", true, report);
-            SetAnchors(nextRoot, new Vector2(0.27f, 0.795f), new Vector2(0.73f, 0.852f), Vector2.zero, Vector2.zero);
+            SetAnchors(nextRoot, new Vector2(0.775f, 0.790f), new Vector2(0.925f, 0.880f), Vector2.zero, Vector2.zero);
+            GameObject stagingRoot = EnsureChild(gameRoot, "DropStagingArea", true, report);
+            SetAnchors(stagingRoot, new Vector2(0.055f, 0.652f), new Vector2(0.945f, 0.732f), Vector2.zero, Vector2.zero);
             GameObject boardRoot = EnsureChild(gameRoot, "BoardRoot", true, report);
-            SetAnchors(boardRoot, new Vector2(0.04f, 0.105f), new Vector2(0.96f, 0.79f), Vector2.zero, Vector2.zero);
+            SetAnchors(boardRoot, new Vector2(0.055f, 0.030f), new Vector2(0.945f, 0.650f), Vector2.zero, Vector2.zero);
             GameObject controlsRoot = EnsureChild(gameRoot, "ControlsRoot", true, report);
-            SetAnchors(controlsRoot, new Vector2(0.04f, 0.025f), new Vector2(0.96f, 0.095f), Vector2.zero, Vector2.zero);
+            SetAnchors(controlsRoot, new Vector2(0.18f, 0.008f), new Vector2(0.82f, 0.050f), Vector2.zero, Vector2.zero);
             GameObject overlayRoot = EnsureChild(safeArea, "OverlayRoot", true, report);
             StretchToParent(overlayRoot.GetComponent<RectTransform>());
             overlayRoot.transform.SetAsLastSibling();
 
             TileVisualCatalog catalog = EnsureSingleComponent<TileVisualCatalog>(gameRoot, report);
             catalog.Configure(gameConfig.VisualTheme);
-            BuildHeader(headerRoot, rounded, gameConfig.VisualTheme, out HudView hud, out Button settingsButton);
+            BuildHeader(headerRoot, rounded, circle, gameConfig.VisualTheme, out HudView hud, out Button settingsButton);
             NextTileView nextView = BuildNextTile(nextRoot, rounded, tileSprite, catalog);
-            BuildBoard(boardRoot, rounded, tileSprite, tilePrefab, gameConfig, catalog, report,
+            BuildDropStagingArea(stagingRoot, rounded, gameConfig.VisualTheme);
+            BuildBoard(boardRoot, stagingRoot, rounded, tileSprite, tilePrefab, gameConfig, catalog, report,
                 out BoardView boardView, out TileViewPool pool, out DropPreviewView preview, out TouchInputController touch,
-                out RectTransform boardVisualRoot, out MergeFeedbackPool mergeEffects);
-            BuildControls(controlsRoot, rounded, gameConfig.VisualTheme,
+                out RectTransform boardVisualRoot, out MergeFeedbackPool mergeEffects, out Image dropTrailImage);
+            BuildControls(controlsRoot, rounded, circle, gameConfig.VisualTheme,
                 out Button undoButton, out Button restartButton, out Button pauseButton, out GameplayHintView hint);
-            BuildOverlays(overlayRoot, rounded, gameConfig.VisualTheme,
+            BuildOverlays(overlayRoot, rounded, circle, gameConfig.VisualTheme,
                 out PauseView pauseView, out Button resumeButton, out Button pauseSettingsButton, out Button pauseRestartButton,
                 out RestartConfirmationView restartView, out Button restartConfirmButton, out Button restartCancelButton,
-                out GameOverView gameOverView, out Button newGameButton, out Button gameOverSettingsButton,
+                out GameOverView gameOverView, out Button gameOverUndoButton, out Button newGameButton, out Button gameOverSettingsButton,
                 out SettingsView settingsView, out Dictionary<string, Button> settingsButtons);
 
             GamePresentationController controller = EnsureSingleComponent<GamePresentationController>(gameRoot, report);
@@ -423,12 +932,18 @@ namespace NumberDrop.Editor
             feedback.Configure(shake, gameConfig.Animation, null);
             feedback.ConfigureEffects(mergeEffects);
             KeyboardInputController keyboard = EnsureSingleComponent<KeyboardInputController>(gameRoot, report);
+            BuildAudio(gameRoot, gameConfig.Audio, report,
+                out AudioService audioService,
+                out GameplaySfxController gameplaySfx,
+                out UiSfxController uiSfx);
             keyboard.Configure(controller);
             touch.Configure(controller);
             animations.Configure(boardView, gameConfig.Animation);
+            animations.ConfigureTrail(dropTrailImage);
             controller.Configure(boardView, animations, nextView, preview, hud, feedback, touch, keyboard,
                 pauseView, restartView, gameOverView, settingsView);
             controller.ConfigureHint(hint);
+            controller.ConfigureAudio(audioService, gameplaySfx, uiSfx);
             PresentationValidator presentationValidator = EnsureSingleComponent<PresentationValidator>(gameRoot, report);
             presentationValidator.Configure(controller, boardView, pool, catalog, touch, keyboard);
 
@@ -441,6 +956,7 @@ namespace NumberDrop.Editor
             Bind(pauseRestartButton, controller.OpenRestartConfirmation);
             Bind(restartConfirmButton, controller.ConfirmRestart);
             Bind(restartCancelButton, controller.CloseRestartConfirmation);
+            Bind(gameOverUndoButton, controller.RequestUndo);
             Bind(newGameButton, controller.StartNewGame);
             Bind(gameOverSettingsButton, controller.OpenSettings);
             Bind(settingsButtons["Close"], controller.CloseSettings);
@@ -471,12 +987,13 @@ namespace NumberDrop.Editor
         }
 
         private static void BuildHeader(
-            GameObject root, Sprite rounded, VisualTheme theme,
+            GameObject root, Sprite rounded, Sprite circle, VisualTheme theme,
             out HudView hud, out Button settings)
         {
             Image panel = EnsureSingleComponent<Image>(root, null);
             panel.sprite = null;
             panel.color = Color.clear;
+            panel.raycastTarget = false;
             Shadow oldShadow = root.GetComponent<Shadow>();
             if (oldShadow != null) UnityEngine.Object.DestroyImmediate(oldShadow);
             string[] obsolete = { "BrandTitle", "DifficultyPill" };
@@ -487,110 +1004,206 @@ namespace NumberDrop.Editor
             }
 
             GameObject scorePanel = EnsureChild(root, "ScorePanel", true, null);
-            SetAnchors(scorePanel, new Vector2(0.25f, 0.20f), new Vector2(0.75f, 0.98f), Vector2.zero, Vector2.zero);
+            SetAnchors(scorePanel, new Vector2(0.195f, 0.56f), new Vector2(0.485f, 0.94f), Vector2.zero, Vector2.zero);
             Image scoreSurface = EnsureSingleComponent<Image>(scorePanel, null);
-            scoreSurface.sprite = null;
-            scoreSurface.color = Color.clear;
-            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", theme.ScoreFontSize, TextAlignmentOptions.Center,
-                new Vector2(0.02f, 0.13f), new Vector2(0.98f, 0.79f), theme.PrimaryText);
+            scoreSurface.sprite = rounded;
+            scoreSurface.type = Image.Type.Sliced;
+            scoreSurface.color = new Color(0.051f, 0.055f, 0.071f, 0.96f);
+            scoreSurface.raycastTarget = false;
+            Shadow oldScoreShadow = scorePanel.GetComponent<Shadow>();
+            if (oldScoreShadow != null) UnityEngine.Object.DestroyImmediate(oldScoreShadow);
+            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", 24f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.06f), new Vector2(0.94f, 0.54f), theme.PrimaryText);
             score.fontStyle = FontStyles.Bold;
             score.characterSpacing = 0.5f;
-            CreatePositionedText(scorePanel, "ScoreTitle", "PUNTOS", 11f, TextAlignmentOptions.Center,
-                new Vector2(0f, 0.76f), new Vector2(1f, 0.98f), theme.Accent);
+            RemoveDirectChild(scorePanel, "ScoreTitle", null);
+            RemoveDirectChild(root, "DifficultyLabel", null);
+            TMP_Text difficulty = CreatePositionedText(scorePanel, "DifficultyLabel", "MODO NORMAL", 11.5f,
+                TextAlignmentOptions.Center, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.92f), theme.PrimaryText);
+            difficulty.fontStyle = FontStyles.Bold;
+            difficulty.characterSpacing = 0.6f;
 
             GameObject bestPanel = EnsureChild(root, "BestScorePanel", true, null);
-            SetAnchors(bestPanel, new Vector2(0.25f, 0.01f), new Vector2(0.50f, 0.23f), Vector2.zero, Vector2.zero);
-            TMP_Text best = CreatePositionedText(bestPanel, "BestLabel", "BEST 0", 10.5f, TextAlignmentOptions.Center,
-                Vector2.zero, Vector2.one, theme.SecondaryText);
+            SetAnchors(bestPanel, new Vector2(0.39f, 0.31f), new Vector2(0.61f, 0.45f), Vector2.zero, Vector2.zero);
+            Image bestSurface = EnsureSingleComponent<Image>(bestPanel, null);
+            bestSurface.color = Color.clear;
+            bestSurface.raycastTarget = false;
+            TMP_Text best = CreatePositionedText(bestPanel, "BestLabel", "RÉCORD 0", 9.5f, TextAlignmentOptions.Center,
+                Vector2.zero, Vector2.one, Color.clear);
+
             GameObject weeklyPanel = EnsureChild(root, "WeeklyScorePanel", true, null);
-            SetAnchors(weeklyPanel, new Vector2(0.50f, 0.01f), new Vector2(0.75f, 0.23f), Vector2.zero, Vector2.zero);
-            TMP_Text weekly = CreatePositionedText(weeklyPanel, "WeeklyLabel", "WEEK 0", 10.5f, TextAlignmentOptions.Center,
-                Vector2.zero, Vector2.one, theme.SecondaryText);
-            TMP_Text difficulty = CreatePositionedText(root, "DifficultyLabel", "NORMAL", 9.5f, TextAlignmentOptions.Left,
-                new Vector2(0.01f, 0.02f), new Vector2(0.20f, 0.20f), theme.SecondaryText);
-            settings = CreateButton(root, "SettingsButton", "SET", rounded, theme, ButtonStyle.Ghost,
-                new Vector2(0.91f, 0.02f), new Vector2(0.995f, 0.28f));
+            SetAnchors(weeklyPanel, new Vector2(0.515f, 0.56f), new Vector2(0.805f, 0.94f), Vector2.zero, Vector2.zero);
+            Image weeklySurface = EnsureSingleComponent<Image>(weeklyPanel, null);
+            weeklySurface.sprite = rounded;
+            weeklySurface.type = Image.Type.Sliced;
+            weeklySurface.color = new Color(0.051f, 0.055f, 0.071f, 0.96f);
+            weeklySurface.raycastTarget = false;
+            EnsureSingleComponent<RectMask2D>(weeklyPanel, null);
+            Shadow oldWeeklyShadow = weeklyPanel.GetComponent<Shadow>();
+            if (oldWeeklyShadow != null) UnityEngine.Object.DestroyImmediate(oldWeeklyShadow);
+            GameObject crownObject = EnsureChild(weeklyPanel, "CrownWatermark", true, null);
+            SetAnchors(crownObject, new Vector2(0.28f, 0.20f), new Vector2(0.72f, 0.84f), Vector2.zero, Vector2.zero);
+            Image crownImage = EnsureSingleComponent<Image>(crownObject, null);
+            crownImage.sprite = _iconCrownSprite;
+            crownImage.preserveAspect = true;
+            crownImage.color = new Color(1f, 1f, 1f, 0.014f);
+            crownImage.raycastTarget = false;
+            crownObject.transform.SetAsFirstSibling();
+
+            RemoveDirectChild(weeklyPanel, "WeeklyTitle", null);
+            RemoveDirectChild(weeklyPanel, "WeeklyLabel", null);
+            GameObject tickerRoot = EnsureChild(weeklyPanel, "TickerContent", true, null);
+            StretchToParent(tickerRoot.GetComponent<RectTransform>());
+            Color goldColor = new Color(1f, 0.788f, 0.110f, 1f);
+            TMP_Text weeklyTitle = CreatePositionedText(tickerRoot, "WeeklyTitle", "HOY", 11.5f,
+                TextAlignmentOptions.Center, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.92f), goldColor);
+            weeklyTitle.fontStyle = FontStyles.Bold;
+            weeklyTitle.characterSpacing = 0.6f;
+            TMP_Text weekly = CreatePositionedText(tickerRoot, "WeeklyLabel", "0", 23f, TextAlignmentOptions.Center,
+                new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.54f), goldColor);
+            weekly.fontStyle = FontStyles.Bold;
+
+            settings = CreateIconButton(root, "SettingsButton", "", circle, theme,
+                Color.clear, Color.clear,
+                new Vector2(0.985f, 0.005f), new Vector2(0.995f, 0.025f), 8f);
             hud = EnsureSingleComponent<HudView>(root, null);
             hud.Configure(score, best, weekly, difficulty, null, null);
+            hud.ConfigureTicker(weeklyTitle, tickerRoot.GetComponent<RectTransform>());
         }
 
         private static NextTileView BuildNextTile(GameObject root, Sprite rounded, Sprite tileSprite, TileVisualCatalog catalog)
         {
             VisualTheme theme = catalog.Theme;
             Image panel = EnsureSingleComponent<Image>(root, null);
-            panel.sprite = rounded; panel.type = Image.Type.Sliced; panel.color = new Color(theme.Surface.r, theme.Surface.g, theme.Surface.b, 0.46f);
-            CreatePositionedText(root, "DropTitle", "AHORA", 10.5f, TextAlignmentOptions.Left,
-                new Vector2(0.05f, 0.10f), new Vector2(0.31f, 0.90f), theme.SecondaryText);
+            panel.sprite = null;
+            panel.color = Color.clear;
+            panel.raycastTarget = false;
+            RemoveDirectChild(root, "DropTitle", null);
             GameObject tile = EnsureChild(root, "CurrentTile", true, null);
-            SetAnchors(tile, new Vector2(0.50f, 0.50f), new Vector2(0.50f, 0.50f), Vector2.zero, Vector2.zero);
-            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(48f, 48f);
+            SetAnchors(tile, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(52f, 52f);
             Image image = EnsureSingleComponent<Image>(tile, null);
             image.sprite = tileSprite; image.type = Image.Type.Sliced; image.raycastTarget = false;
-            Outline outline = EnsureSingleComponent<Outline>(tile, null);
-            outline.effectColor = new Color(0.01f, 0.015f, 0.025f, 0.75f);
-            outline.effectDistance = new Vector2(1f, -1f);
-            Shadow tileShadow = EnsureSingleComponent<Shadow>(tile, null);
-            tileShadow.effectColor = theme.Shadow; tileShadow.effectDistance = new Vector2(0f, -2f); tileShadow.useGraphicAlpha = true;
-            GameObject highlightObject = EnsureChild(tile, "Highlight", true, null);
-            SetAnchors(highlightObject, new Vector2(0.11f, 0.73f), new Vector2(0.89f, 0.90f), Vector2.zero, Vector2.zero);
-            Image highlight = EnsureSingleComponent<Image>(highlightObject, null);
-            highlight.sprite = tileSprite; highlight.type = Image.Type.Sliced;
-            highlight.color = new Color(1f, 1f, 1f, theme.TileHighlightOpacity); highlight.raycastTarget = false;
-            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", theme.TileFontSize, TextAlignmentOptions.Center,
+            Outline oldOutline = tile.GetComponent<Outline>();
+            if (oldOutline != null) UnityEngine.Object.DestroyImmediate(oldOutline);
+            Shadow oldShadow = tile.GetComponent<Shadow>();
+            if (oldShadow != null) UnityEngine.Object.DestroyImmediate(oldShadow);
+            RemoveDirectChild(tile, "Highlight", null);
+            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", 26f, TextAlignmentOptions.Center,
                 Vector2.zero, Vector2.one, Color.white);
             label.fontStyle = FontStyles.Bold;
-            label.enableAutoSizing = true; label.fontSizeMin = 11f; label.fontSizeMax = theme.TileFontSize;
-            TMP_Text following = CreatePositionedText(root, "FollowingValue", "SIGUIENTE  4", 10.5f, TextAlignmentOptions.Right,
-                new Vector2(0.66f, 0.10f), new Vector2(0.95f, 0.90f), theme.SecondaryText);
+            label.enableAutoSizing = true; label.fontSizeMin = 11f; label.fontSizeMax = 26f;
+            RemoveDirectChild(root, "FollowingValue", null);
             NextTileView view = EnsureSingleComponent<NextTileView>(root, null);
-            view.Configure(label, following, image, catalog);
+            view.Configure(label, null, image, catalog);
             return view;
         }
 
+        private static void BuildDropStagingArea(GameObject root, Sprite rounded, VisualTheme theme)
+        {
+            Image surface = EnsureSingleComponent<Image>(root, null);
+            surface.sprite = null;
+            surface.color = Color.clear;
+            surface.raycastTarget = false;
+            Outline outline = root.GetComponent<Outline>();
+            if (outline != null) UnityEngine.Object.DestroyImmediate(outline);
+            for (int column = 0; column < GameRules.DefaultColumns; column++)
+            {
+                GameObject guide = EnsureChild(root, "StagingGuide_" + column, true, null);
+                RectTransform rect = guide.GetComponent<RectTransform>();
+                float x = (column + 0.5f) / GameRules.DefaultColumns;
+                rect.anchorMin = rect.anchorMax = new Vector2(x, 0.5f);
+                rect.sizeDelta = new Vector2(1.5f, 34f);
+                rect.anchoredPosition = Vector2.zero;
+                Image image = EnsureSingleComponent<Image>(guide, null);
+                image.sprite = null;
+                image.color = Color.clear;
+                image.raycastTarget = false;
+            }
+        }
+
         private static void BuildBoard(
-            GameObject root, Sprite rounded, Sprite tileSprite, TileView tilePrefab, GameConfig gameConfig, TileVisualCatalog catalog,
+            GameObject root, GameObject stagingRoot, Sprite rounded, Sprite tileSprite, TileView tilePrefab, GameConfig gameConfig, TileVisualCatalog catalog,
             List<string> report, out BoardView boardView, out TileViewPool pool, out DropPreviewView preview,
-            out TouchInputController touch, out RectTransform visualRect, out MergeFeedbackPool mergeEffects)
+            out TouchInputController touch, out RectTransform visualRect, out MergeFeedbackPool mergeEffects,
+            out Image dropTrailImage)
         {
             GameObject visual = EnsureChild(root, "BoardVisualRoot", true, report);
             StretchToParent(visual.GetComponent<RectTransform>()); visualRect = visual.GetComponent<RectTransform>();
             GameObject boardBackground = EnsureChild(visual, "BoardBackground", true, report);
             StretchToParent(boardBackground.GetComponent<RectTransform>());
             Image background = EnsureSingleComponent<Image>(boardBackground, report);
-            background.sprite = rounded; background.type = Image.Type.Sliced; background.color = gameConfig.VisualTheme.BoardFill;
+            background.sprite = rounded;
+            background.type = Image.Type.Sliced;
+            background.color = gameConfig.VisualTheme.BoardBorder;
             background.raycastTarget = false;
-            Outline boardOutline = EnsureSingleComponent<Outline>(boardBackground, report);
-            boardOutline.effectColor = gameConfig.VisualTheme.BoardBorder;
-            boardOutline.effectDistance = new Vector2(1f, -1f);
-            boardOutline.useGraphicAlpha = true;
-            Shadow boardShadow = EnsureSingleComponent<Shadow>(boardBackground, report);
-            boardShadow.effectColor = gameConfig.VisualTheme.Shadow;
-            boardShadow.effectDistance = new Vector2(0f, -4f);
-            boardShadow.useGraphicAlpha = true;
+            Outline boardOutline = boardBackground.GetComponent<Outline>();
+            if (boardOutline != null) UnityEngine.Object.DestroyImmediate(boardOutline);
+            Shadow oldBoardShadow = boardBackground.GetComponent<Shadow>();
+            if (oldBoardShadow != null) UnityEngine.Object.DestroyImmediate(oldBoardShadow);
+            GameObject boardInterior = EnsureChild(boardBackground, "BoardInterior", true, report);
+            RectTransform interiorRect = boardInterior.GetComponent<RectTransform>();
+            interiorRect.anchorMin = Vector2.zero;
+            interiorRect.anchorMax = Vector2.one;
+            interiorRect.offsetMin = new Vector2(4f, 4f);
+            interiorRect.offsetMax = new Vector2(-4f, -4f);
+            Image interiorImage = EnsureSingleComponent<Image>(boardInterior, report);
+            interiorImage.sprite = rounded;
+            interiorImage.type = Image.Type.Sliced;
+            interiorImage.color = gameConfig.VisualTheme.BoardFill;
+            interiorImage.raycastTarget = false;
             RectTransform grid = CreateLayer(visual, "GridLayer", report);
             RectTransform staticTiles = CreateLayer(visual, "StaticTileLayer", report);
             RectTransform animatedTiles = CreateLayer(visual, "AnimatedTileLayer", report);
             RectTransform previewLayer = CreateLayer(visual, "PreviewLayer", report);
             RectTransform effects = CreateLayer(visual, "EffectsLayer", report);
+            RemoveDirectChild(previewLayer.gameObject, "DropPreview", report);
             for (int i = grid.childCount - 1; i >= 0; i--)
             {
                 Transform child = grid.GetChild(i);
                 if (child.name.StartsWith("Cell_", StringComparison.Ordinal))
                     UnityEngine.Object.DestroyImmediate(child.gameObject);
             }
+            RectTransform[] columnShades = new RectTransform[GameRules.DefaultColumns];
+            for (int column = 0; column < GameRules.DefaultColumns; column++)
+            {
+                GameObject shade = EnsureChild(grid.gameObject, "ColumnShade_" + column, true, report);
+                RectTransform shadeRect = shade.GetComponent<RectTransform>();
+                shadeRect.anchorMin = shadeRect.anchorMax = new Vector2(0.5f, 0.5f);
+                shadeRect.sizeDelta = Vector2.zero;
+                shadeRect.anchoredPosition = Vector2.zero;
+                Image shadeImage = EnsureSingleComponent<Image>(shade, report);
+                shadeImage.sprite = null;
+                shadeImage.color = column % 2 == 0
+                    ? Color.clear
+                    : new Color(0.135f, 0.143f, 0.153f, 1f);
+                shadeImage.raycastTarget = false;
+                columnShades[column] = shadeRect;
+            }
+            GameObject dangerGlow = EnsureChild(grid.gameObject, "TopDangerGlow", true, report);
+            RectTransform dangerGlowRect = dangerGlow.GetComponent<RectTransform>();
+            dangerGlowRect.anchorMin = dangerGlowRect.anchorMax = new Vector2(0.5f, 0.5f);
+            dangerGlowRect.sizeDelta = Vector2.zero;
+            dangerGlowRect.anchoredPosition = Vector2.zero;
+            Image dangerGlowImage = EnsureSingleComponent<Image>(dangerGlow, report);
+            dangerGlowImage.sprite = _dangerGradientSprite;
+            dangerGlowImage.type = Image.Type.Simple;
+            dangerGlowImage.color = Color.white;
+            dangerGlowImage.raycastTarget = false;
+            RectTransform[] columnDividers = new RectTransform[GameRules.DefaultColumns - 1];
             for (int column = 1; column < GameRules.DefaultColumns; column++)
             {
                 GameObject divider = EnsureChild(grid.gameObject, "ColumnDivider_" + column, true, report);
                 RectTransform dividerRect = divider.GetComponent<RectTransform>();
-                float x = column / (float)GameRules.DefaultColumns;
-                dividerRect.anchorMin = new Vector2(x, 0.025f);
-                dividerRect.anchorMax = new Vector2(x, 0.975f);
-                dividerRect.sizeDelta = new Vector2(1.25f, 0f);
+                dividerRect.anchorMin = dividerRect.anchorMax = new Vector2(0.5f, 0.5f);
+                dividerRect.sizeDelta = Vector2.zero;
                 dividerRect.anchoredPosition = Vector2.zero;
                 Image dividerImage = EnsureSingleComponent<Image>(divider, report);
                 dividerImage.sprite = null;
-                dividerImage.color = gameConfig.VisualTheme.CellFill;
+                dividerImage.color = Color.clear;
                 dividerImage.raycastTarget = false;
+                divider.transform.SetAsLastSibling();
+                columnDividers[column - 1] = dividerRect;
             }
             RectTransform[] cells = new RectTransform[0];
             GameObject poolRoot = EnsureChild(root, "TilePoolRoot", true, report);
@@ -600,51 +1213,98 @@ namespace NumberDrop.Editor
             boardView = EnsureSingleComponent<BoardView>(root, report);
             boardView.Configure(visualRect, visualRect, grid, staticTiles, animatedTiles, previewLayer, effects,
                 pool, catalog, gameConfig.Board, cells);
+            boardView.ConfigureGridDecorations(columnShades, columnDividers, dangerGlowRect, background);
+
+            GameObject trailObject = EnsureChild(animatedTiles.gameObject, "DropTrail", true, report);
+            RectTransform trailRect = trailObject.GetComponent<RectTransform>();
+            trailRect.anchorMin = trailRect.anchorMax = new Vector2(0.5f, 0.5f);
+            trailRect.pivot = new Vector2(0.5f, 0f);
+            trailRect.sizeDelta = new Vector2(72f, 180f);
+            trailRect.anchoredPosition = Vector2.zero;
+            dropTrailImage = EnsureSingleComponent<Image>(trailObject, report);
+            dropTrailImage.sprite = _dropTrailSprite;
+            dropTrailImage.type = Image.Type.Simple;
+            dropTrailImage.color = new Color(1f, 1f, 1f, 0.60f);
+            dropTrailImage.raycastTarget = false;
+            trailObject.SetActive(false);
 
             GameObject glowObject = EnsureChild(previewLayer.gameObject, "ColumnGlow", true, report);
             RectTransform glowRect = glowObject.GetComponent<RectTransform>();
             glowRect.anchorMin = glowRect.anchorMax = new Vector2(0.5f, 0.5f);
             Image glowImage = EnsureSingleComponent<Image>(glowObject, report);
             glowImage.sprite = rounded; glowImage.type = Image.Type.Sliced;
-            glowImage.color = new Color(gameConfig.VisualTheme.Accent.r, gameConfig.VisualTheme.Accent.g, gameConfig.VisualTheme.Accent.b, 0.10f);
+            glowImage.color = Color.clear;
             glowImage.raycastTarget = false;
 
-            GameObject previewObject = EnsureChild(previewLayer.gameObject, "DropPreview", true, report);
+            GameObject ghostObject = EnsureChild(previewLayer.gameObject, "LandingGhost", true, report);
+            RectTransform ghostRect = ghostObject.GetComponent<RectTransform>();
+            ghostRect.anchorMin = ghostRect.anchorMax = new Vector2(0.5f, 0.5f);
+            ghostRect.sizeDelta = Vector2.zero;
+            ghostRect.anchoredPosition = Vector2.zero;
+            Image ghostImage = EnsureSingleComponent<Image>(ghostObject, report);
+            ghostImage.sprite = tileSprite;
+            ghostImage.type = Image.Type.Sliced;
+            ghostImage.raycastTarget = false;
+            Outline oldGhostOutline = ghostObject.GetComponent<Outline>();
+            if (oldGhostOutline != null) UnityEngine.Object.DestroyImmediate(oldGhostOutline);
+            RemoveDirectChild(ghostObject, "Highlight", report);
+            TMP_Text ghostLabel = CreatePositionedText(
+                ghostObject,
+                "ValueLabel",
+                "2",
+                gameConfig.VisualTheme.TileFontSize,
+                TextAlignmentOptions.Center,
+                Vector2.zero,
+                Vector2.one,
+                new Color(1f, 1f, 1f, 0.94f));
+            ghostLabel.fontStyle = FontStyles.Bold;
+            ghostLabel.enableAutoSizing = true;
+            ghostLabel.fontSizeMin = 12f;
+            ghostLabel.fontSizeMax = gameConfig.VisualTheme.TileFontSize;
+
+            GameObject previewObject = EnsureChild(stagingRoot, "DropPreview", true, report);
             Image previewImage = EnsureSingleComponent<Image>(previewObject, report);
             previewImage.sprite = tileSprite; previewImage.type = Image.Type.Sliced; previewImage.raycastTarget = false;
-            Outline previewOutline = EnsureSingleComponent<Outline>(previewObject, report);
-            previewOutline.effectColor = new Color(0.01f, 0.015f, 0.025f, 0.82f);
-            previewOutline.effectDistance = new Vector2(1.25f, -1.25f);
-            Shadow previewShadow = EnsureSingleComponent<Shadow>(previewObject, report);
-            previewShadow.effectColor = gameConfig.VisualTheme.Shadow;
-            previewShadow.effectDistance = new Vector2(0f, -4f);
-            previewShadow.useGraphicAlpha = true;
+            Outline oldPreviewOutline = previewObject.GetComponent<Outline>();
+            if (oldPreviewOutline != null) UnityEngine.Object.DestroyImmediate(oldPreviewOutline);
+            Shadow oldPreviewShadow = previewObject.GetComponent<Shadow>();
+            if (oldPreviewShadow != null) UnityEngine.Object.DestroyImmediate(oldPreviewShadow);
             preview = EnsureSingleComponent<DropPreviewView>(previewObject, report);
-            GameObject previewHighlightObject = EnsureChild(previewObject, "Highlight", true, report);
-            SetAnchors(previewHighlightObject, new Vector2(0.10f, 0.73f), new Vector2(0.90f, 0.90f), Vector2.zero, Vector2.zero);
-            Image previewHighlight = EnsureSingleComponent<Image>(previewHighlightObject, report);
-            previewHighlight.sprite = tileSprite; previewHighlight.type = Image.Type.Sliced;
-            previewHighlight.color = new Color(1f, 1f, 1f, gameConfig.VisualTheme.TileHighlightOpacity);
-            previewHighlight.raycastTarget = false;
+            RemoveDirectChild(previewObject, "Highlight", report);
             TMP_Text previewLabel = CreatePositionedText(previewObject, "ValueLabel", "2", gameConfig.VisualTheme.TileFontSize,
                 TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Color.white);
             previewLabel.fontStyle = FontStyles.Bold;
             previewLabel.enableAutoSizing = true; previewLabel.fontSizeMin = 12f; previewLabel.fontSizeMax = gameConfig.VisualTheme.TileFontSize;
             preview.Configure(previewObject.GetComponent<RectTransform>(), previewImage, previewLabel, catalog);
-            preview.ConfigureSelection(glowRect, glowImage, previewHighlight);
+            preview.ConfigureSelection(glowRect, glowImage);
+            preview.ConfigureLandingGhost(ghostRect, ghostImage, ghostLabel);
             previewObject.transform.SetAsLastSibling();
 
             GameObject feedbackRoot = EnsureChild(effects.gameObject, "MergeFeedbackPool", true, report);
             StretchToParent(feedbackRoot.GetComponent<RectTransform>());
+            GameObject bloomObject = EnsureChild(feedbackRoot, "MergeBloom", true, report);
+            RectTransform bloomRect = bloomObject.GetComponent<RectTransform>();
+            bloomRect.anchorMin = bloomRect.anchorMax = new Vector2(0.5f, 0.5f);
+            bloomRect.sizeDelta = new Vector2(118f, 118f);
+            bloomRect.anchoredPosition = Vector2.zero;
+            Image bloomImage = EnsureSingleComponent<Image>(bloomObject, report);
+            bloomImage.sprite = _softGlowSprite;
+            bloomImage.type = Image.Type.Simple;
+            bloomImage.color = Color.white;
+            bloomImage.raycastTarget = false;
+            bloomObject.SetActive(false);
+
             Image[] particles = new Image[24];
             for (int i = 0; i < particles.Length; i++)
             {
                 GameObject particle = EnsureChild(feedbackRoot, "Particle_" + i.ToString("00"), true, report);
                 RectTransform rect = particle.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-                rect.sizeDelta = new Vector2(7f, 7f);
+                rect.sizeDelta = new Vector2(14f, 14f);
                 Image particleImage = EnsureSingleComponent<Image>(particle, report);
-                particleImage.sprite = null; particleImage.color = gameConfig.VisualTheme.Accent;
+                particleImage.sprite = tileSprite;
+                particleImage.type = Image.Type.Simple;
+                particleImage.color = gameConfig.VisualTheme.Accent;
                 particleImage.raycastTarget = false;
                 particles[i] = particleImage;
             }
@@ -659,8 +1319,45 @@ namespace NumberDrop.Editor
                 texts[i].fontStyle = FontStyles.Bold;
                 texts[i].raycastTarget = false;
             }
+
+            GameObject comboRoot = EnsureChild(feedbackRoot, "ComboBanner", true, report);
+            RectTransform comboRect = comboRoot.GetComponent<RectTransform>();
+            comboRect.anchorMin = comboRect.anchorMax = new Vector2(0.5f, 0.62f);
+            comboRect.sizeDelta = new Vector2(320f, 84f);
+            comboRect.anchoredPosition = Vector2.zero;
+            CanvasGroup comboGroup = EnsureSingleComponent<CanvasGroup>(comboRoot, report);
+            comboGroup.blocksRaycasts = false;
+            comboGroup.interactable = false;
+
+            GameObject comboRingObj = EnsureChild(comboRoot, "ComboRing", true, report);
+            RectTransform comboRingRect = comboRingObj.GetComponent<RectTransform>();
+            comboRingRect.anchorMin = comboRingRect.anchorMax = new Vector2(0.73f, 0.5f);
+            comboRingRect.sizeDelta = new Vector2(108f, 108f);
+            comboRingRect.anchoredPosition = Vector2.zero;
+            Image comboRingImage = EnsureSingleComponent<Image>(comboRingObj, report);
+            comboRingImage.sprite = _shockwaveRingSprite;
+            comboRingImage.type = Image.Type.Simple;
+            comboRingImage.color = new Color(1f, 0.80f, 0.25f, 0.95f);
+            comboRingImage.raycastTarget = false;
+
+            TMP_Text comboPrefix = CreatePositionedText(comboRoot, "ComboPrefix", "COMBO", 34f,
+                TextAlignmentOptions.Right, new Vector2(0.02f, 0.08f), new Vector2(0.58f, 0.92f), Color.white);
+            comboPrefix.fontStyle = FontStyles.Bold;
+            Shadow cpShadow = EnsureSingleComponent<Shadow>(comboPrefix.gameObject, null);
+            cpShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            cpShadow.effectDistance = new Vector2(0f, -3f);
+
+            TMP_Text comboMult = CreatePositionedText(comboRoot, "ComboMultiplier", "x2!", 40f,
+                TextAlignmentOptions.Left, new Vector2(0.60f, 0.04f), new Vector2(0.98f, 0.96f), new Color(1f, 0.72f, 0.20f, 1f));
+            comboMult.fontStyle = FontStyles.Bold;
+            Shadow cmShadow = EnsureSingleComponent<Shadow>(comboMult.gameObject, null);
+            cmShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
+            cmShadow.effectDistance = new Vector2(0f, -3f);
+            comboRoot.SetActive(false);
+
             mergeEffects = EnsureSingleComponent<MergeFeedbackPool>(feedbackRoot, report);
             mergeEffects.Configure(feedbackRoot.GetComponent<RectTransform>(), particles, texts, 12);
+            mergeEffects.ConfigureReferenceEffects(bloomImage, comboRect, comboPrefix, comboMult, comboRingImage);
 
             GameObject inputSurface = EnsureChild(visual, "InputSurface", true, report);
             StretchToParent(inputSurface.GetComponent<RectTransform>());
@@ -670,8 +1367,51 @@ namespace NumberDrop.Editor
             inputSurface.transform.SetAsLastSibling();
         }
 
+        private static void BuildAudio(
+            GameObject gameRoot,
+            AudioConfig config,
+            List<string> report,
+            out AudioService service,
+            out GameplaySfxController gameplay,
+            out UiSfxController ui)
+        {
+            GameObject audioRoot = EnsureChild(gameRoot, "AudioService", false, report);
+            int voiceCount = config == null ? 8 : config.VoicePoolSize;
+            for (int i = audioRoot.transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = audioRoot.transform.GetChild(i);
+                if (!child.name.StartsWith("Voice_", StringComparison.Ordinal)) continue;
+                int index;
+                if (!int.TryParse(child.name.Substring("Voice_".Length), out index) ||
+                    index < 0 || index >= voiceCount)
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+
+            AudioSource[] voices = new AudioSource[voiceCount];
+            for (int i = 0; i < voiceCount; i++)
+            {
+                GameObject voiceObject = EnsureChild(
+                    audioRoot,
+                    "Voice_" + i.ToString("00"),
+                    false,
+                    report);
+                AudioSource source = EnsureSingleComponent<AudioSource>(voiceObject, report);
+                source.playOnAwake = false;
+                source.loop = false;
+                source.spatialBlend = 0f;
+                voices[i] = source;
+            }
+
+            service = EnsureSingleComponent<AudioService>(audioRoot, report);
+            service.Configure(config, voices, null);
+            gameplay = EnsureSingleComponent<GameplaySfxController>(audioRoot, report);
+            gameplay.Configure(service, config);
+            ui = EnsureSingleComponent<UiSfxController>(audioRoot, report);
+            ui.Configure(service);
+        }
+
         private static void BuildControls(
-            GameObject root, Sprite rounded, VisualTheme theme,
+            GameObject root, Sprite rounded, Sprite circle, VisualTheme theme,
             out Button undo, out Button restart, out Button pause, out GameplayHintView hint)
         {
             string[] migrated = { "UndoButton", "RestartButton", "PauseButton" };
@@ -681,16 +1421,42 @@ namespace NumberDrop.Editor
                 if (legacy != null) UnityEngine.Object.DestroyImmediate(legacy);
             }
             GameObject header = root.transform.parent.Find("HeaderRoot").gameObject;
-            undo = CreateButton(header, "UndoButton", "UNDO ×1", rounded, theme, ButtonStyle.Secondary,
-                new Vector2(0.005f, 0.36f), new Vector2(0.225f, 0.83f));
-            restart = CreateButton(header, "RestartButton", "REINICIAR", rounded, theme, ButtonStyle.Ghost,
-                new Vector2(0.775f, 0.36f), new Vector2(0.995f, 0.83f));
-            pause = CreateButton(header, "PauseButton", "II", rounded, theme, ButtonStyle.Ghost,
-                new Vector2(0.80f, 0.02f), new Vector2(0.89f, 0.28f));
+            undo = CreateIconButton(header, "UndoButton", "", circle, theme,
+                new Color(1f, 0.741f, 0.161f, 1f), Color.white,
+                new Vector2(0.030f, 0.105f), new Vector2(0.160f, 0.435f), 28f);
+            ColorBlock undoColors = undo.colors;
+            undoColors.disabledColor = Color.white;
+            undo.colors = undoColors;
+            ConfigureSpriteIcon(undo.gameObject, _iconUndoSprite, Color.white, 0.62f);
+
+            restart = CreateIconButton(header, "RestartButton", "", circle, theme,
+                new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
+                new Vector2(0.840f, 0.575f), new Vector2(0.990f, 0.925f), 28f);
+            ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.58f);
+
+            pause = CreateIconButton(header, "PauseButton", "", circle, theme,
+                new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
+                new Vector2(0.010f, 0.575f), new Vector2(0.160f, 0.925f), 28f);
+            ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.52f);
+
+            GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);
+            RectTransform badgeRect = badge.GetComponent<RectTransform>();
+            badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(0.84f, 0.84f);
+            badgeRect.sizeDelta = new Vector2(23f, 23f);
+            badgeRect.anchoredPosition = Vector2.zero;
+            Image badgeImage = EnsureSingleComponent<Image>(badge, null);
+            badgeImage.sprite = circle;
+            badgeImage.type = Image.Type.Simple;
+            badgeImage.color = Color.white;
+            badgeImage.raycastTarget = false;
+            TMP_Text badgeLabel = CreatePositionedText(badge, "CountLabel", "1", 15f,
+                TextAlignmentOptions.Center, Vector2.zero, Vector2.one, new Color(0.07f, 0.075f, 0.085f, 1f));
+            badgeLabel.fontStyle = FontStyles.Bold;
+            badge.transform.SetAsLastSibling();
 
             Image rootImage = root.GetComponent<Image>();
             if (rootImage != null) UnityEngine.Object.DestroyImmediate(rootImage);
-            TMP_Text instruction = CreatePositionedText(root, "InstructionLabel", "ARRASTRA Y SUELTA PARA JUGAR", 12f,
+            TMP_Text instruction = CreatePositionedText(root, "InstructionLabel", "", 12f,
                 TextAlignmentOptions.Center, Vector2.zero, Vector2.one, theme.SecondaryText);
             instruction.characterSpacing = 1.1f;
             CanvasGroup hintGroup = EnsureSingleComponent<CanvasGroup>(root, null);
@@ -700,73 +1466,223 @@ namespace NumberDrop.Editor
             hint.Configure(hintGroup, instruction, 8f);
 
             HudView hud = header.GetComponent<HudView>();
-            TMP_Text undoLabel = undo.GetComponentInChildren<TMP_Text>(true);
             SerializedObject so = new SerializedObject(hud);
-            so.FindProperty("undoLabel").objectReferenceValue = undoLabel;
+            so.FindProperty("undoLabel").objectReferenceValue = badgeLabel;
             so.FindProperty("undoButton").objectReferenceValue = undo;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildOverlays(
-            GameObject root, Sprite rounded, VisualTheme theme,
+            GameObject root, Sprite rounded, Sprite circle, VisualTheme theme,
             out PauseView pause, out Button resume, out Button pauseSettings, out Button pauseRestart,
             out RestartConfirmationView restart, out Button restartConfirm, out Button restartCancel,
-            out GameOverView gameOver, out Button newGame, out Button gameOverSettings,
+            out GameOverView gameOver, out Button gameOverUndo, out Button newGame, out Button gameOverSettings,
             out SettingsView settings, out Dictionary<string, Button> settingsButtons)
         {
-            GameObject pauseObject = BuildOverlay(root, "PauseOverlay", "PAUSED", rounded, theme, out GameObject pausePanel);
+            GameObject pauseObject = BuildOverlay(root, "PauseOverlay", "PAUSA", rounded, theme, out GameObject pausePanel);
             pause = EnsureSingleComponent<PauseView>(pauseObject, null);
             pause.ConfigureOverlay(pauseObject.GetComponent<CanvasGroup>(), pausePanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
-            CreatePositionedText(pausePanel, "Subtitle", "TAKE A BREATH", theme.LabelFontSize, TextAlignmentOptions.Center,
+            CreatePositionedText(pausePanel, "Subtitle", "TÓMATE UN RESPIRO", theme.LabelFontSize, TextAlignmentOptions.Center,
                 new Vector2(0.10f, 0.70f), new Vector2(0.90f, 0.78f), theme.SecondaryText);
-            resume = CreateButton(pausePanel, "ResumeButton", "RESUME", rounded, theme, ButtonStyle.Primary, new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.64f));
-            pauseSettings = CreateButton(pausePanel, "SettingsButton", "SETTINGS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.12f, 0.29f), new Vector2(0.88f, 0.45f));
-            pauseRestart = CreateButton(pausePanel, "RestartButton", "RESTART", rounded, theme, ButtonStyle.Danger, new Vector2(0.12f, 0.10f), new Vector2(0.88f, 0.26f));
+            resume = CreateButton(pausePanel, "ResumeButton", "CONTINUAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.64f));
+            pauseSettings = CreateButton(pausePanel, "SettingsButton", "AJUSTES", rounded, theme, ButtonStyle.Secondary, new Vector2(0.12f, 0.29f), new Vector2(0.88f, 0.45f));
+            RemoveDirectChild(pausePanel, "RestartButton", null);
+            pauseRestart = CreateButton(pausePanel, "PauseRestartButton", "REINICIAR", rounded, theme, ButtonStyle.Danger, new Vector2(0.12f, 0.10f), new Vector2(0.88f, 0.26f));
 
-            GameObject restartObject = BuildOverlay(root, "RestartConfirmationOverlay", "RESTART GAME?", rounded, theme, out GameObject restartPanel);
+            // Restart confirmation: reference-style open modal (warm yellow title + side-by-side coral REINICIAR & green CONTINUAR)
+            GameObject restartObject = BuildOverlay(root, "RestartConfirmationOverlay", "¿Reiniciar tu\njuego actual?", rounded, theme, out GameObject restartPanel, new Vector2(370f, 360f));
+            Image restartShade = restartObject.GetComponent<Image>();
+            if (restartShade != null) restartShade.color = new Color(0.145f, 0.122f, 0.180f, 0.91f);
+            StyleTransparentOverlayPanel(restartPanel);
+            TMP_Text restartTitle = restartPanel.transform.Find("Title").GetComponent<TMP_Text>();
+            restartTitle.color = new Color(1f, 0.737f, 0.165f, 1f); // #FFBC2A
+            restartTitle.fontSize = 31f;
+            restartTitle.fontSizeMax = 31f;
+            restartTitle.characterSpacing = 0f;
+            restartTitle.textWrappingMode = TextWrappingModes.Normal;
+            SetAnchors(restartTitle.gameObject, new Vector2(0.04f, 0.56f), new Vector2(0.96f, 0.94f), Vector2.zero, Vector2.zero);
+            RemoveDirectChild(restartPanel, "Subtitle", null);
             restart = EnsureSingleComponent<RestartConfirmationView>(restartObject, null);
             restart.ConfigureOverlay(restartObject.GetComponent<CanvasGroup>(), restartPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
-            CreatePositionedText(restartPanel, "Subtitle", "YOUR CURRENT BOARD WILL BE CLEARED", 11f, TextAlignmentOptions.Center,
-                new Vector2(0.09f, 0.61f), new Vector2(0.91f, 0.72f), theme.SecondaryText);
-            restartConfirm = CreateButton(restartPanel, "ConfirmButton", "RESTART", rounded, theme, ButtonStyle.Danger, new Vector2(0.12f, 0.34f), new Vector2(0.88f, 0.51f));
-            restartCancel = CreateButton(restartPanel, "CancelButton", "CANCEL", rounded, theme, ButtonStyle.Secondary, new Vector2(0.12f, 0.14f), new Vector2(0.88f, 0.31f));
+            restartConfirm = CreateButton(restartPanel, "ConfirmButton", "REINICIAR", rounded, theme, ButtonStyle.Danger, new Vector2(0.05f, 0.18f), new Vector2(0.475f, 0.37f));
+            restartCancel = CreateButton(restartPanel, "CancelButton", "CONTINUAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.525f, 0.18f), new Vector2(0.95f, 0.37f));
 
-            GameObject gameOverObject = BuildOverlay(root, "GameOverOverlay", "GAME OVER", rounded, theme, out GameObject gameOverPanel);
+            // Game Over: reference-style warm rose-mauve backdrop, cream summary card, 3 trophy pills, coral Home + green JUGAR DE NUEVO
+            GameObject gameOverObject = BuildOverlay(root, "GameOverOverlay", "JUEGO TERMINADO", rounded, theme, out GameObject gameOverPanel, new Vector2(368f, 620f));
+            Image goShade = gameOverObject.GetComponent<Image>();
+            if (goShade != null) goShade.color = new Color(0.185f, 0.135f, 0.160f, 0.91f);
+            StyleTransparentOverlayPanel(gameOverPanel);
+            TMP_Text goTitle = gameOverPanel.transform.Find("Title").GetComponent<TMP_Text>();
+            goTitle.color = Color.white;
+            goTitle.fontSize = 27f;
+            goTitle.fontSizeMax = 27f;
+            goTitle.characterSpacing = 0.8f;
+            SetAnchors(goTitle.gameObject, new Vector2(0.04f, 0.84f), new Vector2(0.96f, 0.96f), Vector2.zero, Vector2.zero);
+
+            TMP_Text scoreHeading = CreatePositionedText(gameOverPanel, "ScoreHeading", "Puntuación", 18f, TextAlignmentOptions.Center,
+                new Vector2(0.10f, 0.76f), new Vector2(0.90f, 0.83f), new Color(0.96f, 0.67f, 0.55f, 1f));
+            scoreHeading.fontStyle = FontStyles.Bold;
+
+            TMP_Text finalScore = CreatePositionedText(gameOverPanel, "FinalScore", "0", 44f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.65f), new Vector2(0.94f, 0.76f), new Color(1f, 0.682f, 0.471f, 1f));
+            finalScore.fontStyle = FontStyles.Bold;
+
+            TMP_Text records = CreatePositionedText(gameOverPanel, "Records", "", 11f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.61f), new Vector2(0.94f, 0.64f), Color.clear);
+            TMP_Text highest = CreatePositionedText(gameOverPanel, "Highest", "", 11f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.61f), Color.clear);
+            TMP_Text record = CreatePositionedText(gameOverPanel, "RecordIndicator", "", 14f, TextAlignmentOptions.Center,
+                new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.65f), new Color(1f, 0.788f, 0.110f, 1f));
+            record.fontStyle = FontStyles.Bold;
+
+            GameObject summaryCard = EnsureChild(gameOverPanel, "SummaryCard", true, null);
+            SetAnchors(summaryCard, new Vector2(0.04f, 0.25f), new Vector2(0.96f, 0.57f), Vector2.zero, Vector2.zero);
+            Image cardImage = EnsureSingleComponent<Image>(summaryCard, null);
+            cardImage.sprite = rounded;
+            cardImage.type = Image.Type.Sliced;
+            cardImage.color = new Color(1f, 0.906f, 0.839f, 1f); // #FFE7D6 warm cream
+            cardImage.raycastTarget = false;
+
+            Color coralLabel = new Color(0.94f, 0.48f, 0.36f, 1f);
+            TMP_Text modeLeft = CreatePositionedText(summaryCard, "ModeLeft", "MODO", 14f, TextAlignmentOptions.Right,
+                new Vector2(0.06f, 0.77f), new Vector2(0.39f, 0.93f), coralLabel);
+            modeLeft.fontStyle = FontStyles.Bold;
+            TMP_Text modeRight = CreatePositionedText(summaryCard, "ModeRight", "NORMAL", 14f, TextAlignmentOptions.Left,
+                new Vector2(0.61f, 0.77f), new Vector2(0.94f, 0.93f), coralLabel);
+            modeRight.fontStyle = FontStyles.Bold;
+
+            GameObject emblemOuter = EnsureChild(summaryCard, "ModeEmblem", true, null);
+            RectTransform emblemRect = emblemOuter.GetComponent<RectTransform>();
+            emblemRect.anchorMin = emblemRect.anchorMax = new Vector2(0.5f, 0.98f);
+            emblemRect.sizeDelta = new Vector2(54f, 54f);
+            emblemRect.anchoredPosition = Vector2.zero;
+            Image emblemRing = EnsureSingleComponent<Image>(emblemOuter, null);
+            emblemRing.sprite = circle;
+            emblemRing.color = Color.white;
+            emblemRing.raycastTarget = false;
+            GameObject emblemInner = EnsureChild(emblemOuter, "Inner", true, null);
+            RectTransform innerEmblemRect = emblemInner.GetComponent<RectTransform>();
+            innerEmblemRect.anchorMin = Vector2.zero; innerEmblemRect.anchorMax = Vector2.one;
+            innerEmblemRect.offsetMin = new Vector2(4f, 4f); innerEmblemRect.offsetMax = new Vector2(-4f, -4f);
+            Image emblemFill = EnsureSingleComponent<Image>(emblemInner, null);
+            emblemFill.sprite = circle;
+            emblemFill.color = new Color(0.98f, 0.45f, 0.31f, 1f);
+            emblemFill.raycastTarget = false;
+            GameObject emblemCrown = EnsureChild(emblemInner, "Crown", true, null);
+            SetAnchors(emblemCrown, new Vector2(0.20f, 0.22f), new Vector2(0.80f, 0.78f), Vector2.zero, Vector2.zero);
+            Image emblemCrownImg = EnsureSingleComponent<Image>(emblemCrown, null);
+            emblemCrownImg.sprite = _iconCrownSprite;
+            emblemCrownImg.preserveAspect = true;
+            emblemCrownImg.color = Color.white;
+            emblemCrownImg.raycastTarget = false;
+
+            CanvasGroup[] pills = new CanvasGroup[3];
+            TMP_Text dayValue = CreateRecordPill(summaryCard, "Pill_Day", rounded, "Mejor del día",
+                new Color(0.49f, 0.38f, 0.34f, 1f), new Color(1f, 0.788f, 0.110f, 1f),
+                new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.73f), out pills[0]);
+            TMP_Text weekValue = CreateRecordPill(summaryCard, "Pill_Week", rounded, "Mejor de la semana",
+                new Color(0.51f, 0.35f, 0.38f, 1f), new Color(1f, 0.573f, 0.635f, 1f),
+                new Vector2(0.06f, 0.31f), new Vector2(0.94f, 0.50f), out pills[1]);
+            TMP_Text allTimeValue = CreateRecordPill(summaryCard, "Pill_AllTime", rounded, "Mejor histórico",
+                new Color(0.35f, 0.42f, 0.46f, 1f), new Color(0.212f, 0.863f, 0.761f, 1f),
+                new Vector2(0.06f, 0.08f), new Vector2(0.94f, 0.27f), out pills[2]);
+
             gameOver = EnsureSingleComponent<GameOverView>(gameOverObject, null);
             gameOver.ConfigureOverlay(gameOverObject.GetComponent<CanvasGroup>(), gameOverPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
-            TMP_Text finalScore = CreatePositionedText(gameOverPanel, "FinalScore", "SCORE\n0", 26f, TextAlignmentOptions.Center,
-                new Vector2(0.08f, 0.58f), new Vector2(0.92f, 0.75f), theme.PrimaryText);
-            TMP_Text records = CreatePositionedText(gameOverPanel, "Records", "BEST 0   WEEK 0", 13f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.48f), new Vector2(0.94f, 0.57f), theme.SecondaryText);
-            TMP_Text highest = CreatePositionedText(gameOverPanel, "Highest", "HIGHEST 0", 13f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.40f), new Vector2(0.94f, 0.48f), theme.SecondaryText);
-            TMP_Text record = CreatePositionedText(gameOverPanel, "RecordIndicator", "", 16f, TextAlignmentOptions.Center,
-                new Vector2(0.06f, 0.33f), new Vector2(0.94f, 0.41f), theme.Accent);
             gameOver.ConfigureScore(finalScore, records, highest, record);
-            newGame = CreateButton(gameOverPanel, "NewGameButton", "NEW GAME", rounded, theme, ButtonStyle.Primary, new Vector2(0.12f, 0.16f), new Vector2(0.88f, 0.31f));
-            gameOverSettings = CreateButton(gameOverPanel, "SettingsButton", "SETTINGS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.12f, 0.035f), new Vector2(0.88f, 0.14f));
+            gameOver.ConfigureReferenceCard(modeRight, dayValue, weekValue, allTimeValue, pills);
 
-            GameObject settingsObject = BuildOverlay(root, "SettingsOverlay", "SETTINGS", rounded, theme, out GameObject settingsPanel, new Vector2(360f, 700f));
+            RemoveDirectChild(gameOverPanel, "UndoButton", null);
+            gameOverSettings = CreateButton(gameOverPanel, "SettingsButton", "", rounded, theme, ButtonStyle.Danger,
+                new Vector2(0.08f, 0.11f), new Vector2(0.28f, 0.215f));
+            ConfigureSpriteIcon(gameOverSettings.gameObject, _iconHomeSprite, Color.white, 0.54f);
+            newGame = CreateButton(gameOverPanel, "NewGameButton", "JUGAR DE\nNUEVO", rounded, theme, ButtonStyle.Primary,
+                new Vector2(0.32f, 0.11f), new Vector2(0.92f, 0.215f));
+            TMP_Text newGameLabel = newGame.GetComponentInChildren<TMP_Text>();
+            if (newGameLabel != null)
+            {
+                newGameLabel.textWrappingMode = TextWrappingModes.Normal;
+                newGameLabel.fontSize = 18f;
+                newGameLabel.fontSizeMax = 18f;
+            }
+            gameOverUndo = CreateButton(gameOverPanel, "GameOverUndoButton", "DESHACER", rounded, theme, ButtonStyle.Secondary,
+                new Vector2(0.22f, 0.01f), new Vector2(0.78f, 0.085f));
+            Image undoGoImg = gameOverUndo.GetComponent<Image>();
+            if (undoGoImg != null) undoGoImg.color = new Color(1f, 0.741f, 0.161f, 1f);
+            TMP_Text undoGoLabel = gameOverUndo.GetComponentInChildren<TMP_Text>();
+            if (undoGoLabel != null) undoGoLabel.color = new Color(0.11f, 0.09f, 0.07f, 1f);
+            gameOver.ConfigureUndo(gameOverUndo);
+
+            GameObject settingsObject = BuildOverlay(root, "SettingsOverlay", "AJUSTES", rounded, theme, out GameObject settingsPanel, new Vector2(360f, 700f));
             settings = EnsureSingleComponent<SettingsView>(settingsObject, null);
             settings.ConfigureOverlay(settingsObject.GetComponent<CanvasGroup>(), settingsPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
             settingsButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
             float y = 0.77f;
             settingsButtons["FPS"] = CreateButton(settingsPanel, "FpsButton", "60 FPS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f));
             TMP_Text fps = settingsButtons["FPS"].GetComponentInChildren<TMP_Text>(); y -= 0.085f;
-            settingsButtons["Difficulty"] = CreateButton(settingsPanel, "DifficultyButton", "NEXT: NORMAL", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f));
+            settingsButtons["Difficulty"] = CreateButton(settingsPanel, "DifficultyButton", "PRÓXIMA: NORMAL", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f));
             TMP_Text difficulty = settingsButtons["Difficulty"].GetComponentInChildren<TMP_Text>(); y -= 0.085f;
-            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "SCREEN SHAKE", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HAPTICS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Music"] = CreateButton(settingsPanel, "MusicButton", "MUSIC", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Effects"] = CreateButton(settingsPanel, "EffectsButton", "EFFECTS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["MusicMinus"] = CreateButton(settingsPanel, "MusicMinus", "MUSIC -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + 0.07f));
-            settingsButtons["MusicPlus"] = CreateButton(settingsPanel, "MusicPlus", "MUSIC +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
+            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "VIBRACIÓN", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
+            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HÁPTICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
+            settingsButtons["Music"] = CreateButton(settingsPanel, "MusicButton", "MÚSICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
+            settingsButtons["Effects"] = CreateButton(settingsPanel, "EffectsButton", "EFECTOS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
+            settingsButtons["MusicMinus"] = CreateButton(settingsPanel, "MusicMinus", "MÚSICA -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + 0.07f));
+            settingsButtons["MusicPlus"] = CreateButton(settingsPanel, "MusicPlus", "MÚSICA +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
             settingsButtons["EffectsMinus"] = CreateButton(settingsPanel, "EffectsMinus", "FX -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + 0.07f));
             settingsButtons["EffectsPlus"] = CreateButton(settingsPanel, "EffectsPlus", "FX +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + 0.07f));
-            settingsButtons["Close"] = CreateButton(settingsPanel, "CloseButton", "CLOSE", rounded, theme, ButtonStyle.Primary, new Vector2(0.20f, 0.02f), new Vector2(0.80f, 0.085f));
-            TMP_Text status = CreatePositionedText(settingsPanel, "StatusLabel", "SHAKE ON  HAPTICS ON\nMUSIC ON 70%  FX ON 100%", 10f,
+            settingsButtons["Close"] = CreateButton(settingsPanel, "CloseButton", "CERRAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.20f, 0.02f), new Vector2(0.80f, 0.085f));
+            TMP_Text status = CreatePositionedText(settingsPanel, "StatusLabel", "VIBRACIÓN SÍ  HÁPTICA SÍ\nMÚSICA SÍ 70%  EFECTOS SÍ 100%", 10f,
                 TextAlignmentOptions.Center, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.16f), theme.SecondaryText);
             settings.ConfigureLabels(fps, difficulty, status);
+        }
+
+        private static void StyleTransparentOverlayPanel(GameObject panel)
+        {
+            Image panelImg = panel.GetComponent<Image>();
+            if (panelImg != null) panelImg.color = Color.clear;
+            Outline outline = panel.GetComponent<Outline>();
+            if (outline != null) UnityEngine.Object.DestroyImmediate(outline);
+            Shadow shadow = panel.GetComponent<Shadow>();
+            if (shadow != null) UnityEngine.Object.DestroyImmediate(shadow);
+            RemoveDirectChild(panel, "AccentLine", null);
+        }
+
+        private static TMP_Text CreateRecordPill(
+            GameObject parent,
+            string name,
+            Sprite rounded,
+            string title,
+            Color pillColor,
+            Color textColor,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            out CanvasGroup group)
+        {
+            GameObject pill = EnsureChild(parent, name, true, null);
+            SetAnchors(pill, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
+            Image bg = EnsureSingleComponent<Image>(pill, null);
+            bg.sprite = rounded;
+            bg.type = Image.Type.Sliced;
+            bg.color = pillColor;
+            bg.raycastTarget = false;
+            group = EnsureSingleComponent<CanvasGroup>(pill, null);
+            group.alpha = 1f;
+
+            GameObject iconObj = EnsureChild(pill, "TrophyIcon", true, null);
+            SetAnchors(iconObj, new Vector2(0.03f, 0.18f), new Vector2(0.13f, 0.82f), Vector2.zero, Vector2.zero);
+            Image iconImg = EnsureSingleComponent<Image>(iconObj, null);
+            iconImg.sprite = _iconTrophySprite;
+            iconImg.preserveAspect = true;
+            iconImg.color = textColor;
+            iconImg.raycastTarget = false;
+
+            TMP_Text left = CreatePositionedText(pill, "Label", title, 13.5f, TextAlignmentOptions.Left,
+                new Vector2(0.15f, 0.08f), new Vector2(0.68f, 0.92f), textColor);
+            left.fontStyle = FontStyles.Bold;
+            TMP_Text right = CreatePositionedText(pill, "Value", "0", 14.5f, TextAlignmentOptions.Right,
+                new Vector2(0.66f, 0.08f), new Vector2(0.95f, 0.92f), textColor);
+            right.fontStyle = FontStyles.Bold;
+            return right;
         }
 
         private static GameObject BuildOverlay(GameObject root, string name, string title, Sprite rounded, VisualTheme theme, out GameObject panel)
@@ -782,14 +1698,14 @@ namespace NumberDrop.Editor
             Image panelImage = EnsureSingleComponent<Image>(panel, null); panelImage.sprite = rounded; panelImage.type = Image.Type.Sliced;
             panelImage.color = new Color(theme.SurfaceElevated.r, theme.SurfaceElevated.g, theme.SurfaceElevated.b, 0.985f);
             Outline modalOutline = EnsureSingleComponent<Outline>(panel, null);
-            modalOutline.effectColor = new Color(theme.Accent.r, theme.Accent.g, theme.Accent.b, 0.34f);
+            modalOutline.effectColor = new Color(theme.SurfaceOutline.r, theme.SurfaceOutline.g, theme.SurfaceOutline.b, 0.45f);
             modalOutline.effectDistance = new Vector2(1.25f, -1.25f);
             modalOutline.useGraphicAlpha = true;
             Shadow modalShadow = EnsureSingleComponent<Shadow>(panel, null); modalShadow.effectColor = theme.Shadow; modalShadow.effectDistance = new Vector2(0f, -5f); modalShadow.useGraphicAlpha = true;
             GameObject accentLine = EnsureChild(panel, "AccentLine", true, null);
-            SetAnchors(accentLine, new Vector2(0.36f, 0.785f), new Vector2(0.64f, 0.795f), Vector2.zero, Vector2.zero);
+            SetAnchors(accentLine, new Vector2(0.38f, 0.785f), new Vector2(0.62f, 0.793f), Vector2.zero, Vector2.zero);
             Image accentImage = EnsureSingleComponent<Image>(accentLine, null);
-            accentImage.sprite = null; accentImage.color = theme.Accent; accentImage.raycastTarget = false;
+            accentImage.sprite = null; accentImage.color = theme.AccentSecondary; accentImage.raycastTarget = false;
             TMP_Text titleText = CreatePositionedText(panel, "Title", title, theme.TitleFontSize + 5f, TextAlignmentOptions.Center,
                 new Vector2(0.05f, 0.80f), new Vector2(0.95f, 0.96f), theme.PrimaryText);
             titleText.fontStyle = FontStyles.Bold;
@@ -836,6 +1752,74 @@ namespace NumberDrop.Editor
             return button;
         }
 
+        private static Button CreateIconButton(
+            GameObject parent,
+            string name,
+            string text,
+            Sprite circle,
+            VisualTheme theme,
+            Color fill,
+            Color textColor,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            float fontSize)
+        {
+            GameObject buttonObject = EnsureChild(parent, name, true, null);
+            SetAnchors(buttonObject, anchorMin, anchorMax, Vector2.zero, Vector2.zero);
+            Image image = EnsureSingleComponent<Image>(buttonObject, null);
+            image.sprite = circle;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.color = fill;
+            Shadow shadow = EnsureSingleComponent<Shadow>(buttonObject, null);
+            shadow.effectColor = theme.Shadow;
+            shadow.effectDistance = new Vector2(0f, -2.5f);
+            shadow.useGraphicAlpha = true;
+            Button button = EnsureSingleComponent<Button>(buttonObject, null);
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
+            colors.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
+            colors.selectedColor = colors.highlightedColor;
+            colors.disabledColor = theme.ButtonDisabled;
+            colors.colorMultiplier = 1f;
+            colors.fadeDuration = 0.06f;
+            button.colors = colors;
+            Navigation navigation = button.navigation;
+            navigation.mode = Navigation.Mode.None;
+            button.navigation = navigation;
+            MobileButtonFeedback feedback = EnsureSingleComponent<MobileButtonFeedback>(buttonObject, null);
+            feedback.Configure(buttonObject.GetComponent<RectTransform>(), theme.PressedScale);
+            GameObject labelObject = EnsureChild(buttonObject, "Label", true, null);
+            StretchToParent(labelObject.GetComponent<RectTransform>());
+            TMP_Text label = EnsureText(labelObject, text, fontSize, TextAlignmentOptions.Center, textColor);
+            label.fontStyle = FontStyles.Bold;
+            label.overflowMode = TextOverflowModes.Overflow;
+            return button;
+        }
+
+        private static void ConfigureSpriteIcon(GameObject button, Sprite iconSprite, Color color, float fillFraction)
+        {
+            for (int i = button.transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = button.transform.GetChild(i);
+                if (child.name.StartsWith("IconSegment_", StringComparison.Ordinal))
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+            GameObject iconObj = EnsureChild(button, "IconImage", true, null);
+            float pad = Mathf.Clamp((1f - fillFraction) * 0.5f, 0.08f, 0.38f);
+            SetAnchors(iconObj, new Vector2(pad, pad), new Vector2(1f - pad, 1f - pad), Vector2.zero, Vector2.zero);
+            Image iconImage = EnsureSingleComponent<Image>(iconObj, null);
+            iconImage.sprite = iconSprite;
+            iconImage.type = Image.Type.Simple;
+            iconImage.preserveAspect = true;
+            iconImage.color = color;
+            iconImage.raycastTarget = false;
+            iconObj.transform.SetAsLastSibling();
+        }
+
         private static TMP_Text CreatePositionedText(GameObject parent, string name, string value, float size,
             TextAlignmentOptions alignment, Vector2 anchorMin, Vector2 anchorMax, Color color)
         {
@@ -878,12 +1862,12 @@ namespace NumberDrop.Editor
             PlayerSettings.productName = "Number Drop";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.alejandroli.numberdrop");
-            PlayerSettings.bundleVersion = "0.1.1";
-            PlayerSettings.Android.bundleVersionCode = 2;
+            PlayerSettings.bundleVersion = "0.1.2";
+            PlayerSettings.Android.bundleVersionCode = 3;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.1 (2).");
+            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.2 (3).");
         }
 
         private static Scene OpenOrCreateScene(string path, List<string> report)
@@ -924,6 +1908,14 @@ namespace NumberDrop.Editor
         {
             Transform child = parent.transform.Find(name);
             return child == null ? null : child.gameObject;
+        }
+
+        private static void RemoveDirectChild(GameObject parent, string name, List<string> report)
+        {
+            GameObject child = FindDirectChild(parent, name);
+            if (child == null) return;
+            UnityEngine.Object.DestroyImmediate(child);
+            if (report != null) report.Add("Removed obsolete child " + name + " from " + parent.name + ".");
         }
 
         private static T EnsureSingleComponent<T>(GameObject target, List<string> report) where T : Component

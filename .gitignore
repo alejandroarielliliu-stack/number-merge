@@ -38,3 +38,11 @@ Thumbs.db
 
 # Local source-control metadata
 .plastic/
+
+# Temporary Unity batch/automation logs
+unity_*.log
+
+# Project-local ML-Agents runtime and generated training output
+.python-3.10.11/
+.venv-mlagents/
+results/

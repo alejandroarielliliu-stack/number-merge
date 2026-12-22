@@ -323,7 +323,186 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(session.Next, Is.EqualTo(nextBefore));
             Assert.That(session.NextTileId, Is.EqualTo(idBefore));
             Assert.That(session.RandomState, Is.EqualTo(randomBefore));
-            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.UndoCount, Is.Zero);
+        }
+
+        [Test]
+        public void Undo_TenValidTurns_ReturnsExactlyToInitialState()
+        {
+            GameSession session = NewSession(910UL);
+            string initialBoard = Signature(session.Board);
+            BigInteger initialScore = session.Score;
+            TileValue initialCurrent = session.Current;
+            TileValue initialNext = session.Next;
+            GeneratorState initialRandom = session.RandomState;
+            long initialNextId = session.NextTileId;
+
+            for (int turn = 0; turn < 10; turn++)
+                Assert.That(session.Drop(turn % session.Board.Columns).Accepted, Is.True);
+
+            Assert.That(session.UndoCount, Is.EqualTo(10));
+            for (int turn = 0; turn < 10; turn++)
+                Assert.That(session.Undo(), Is.True);
+
+            Assert.That(session.CanUndo, Is.False);
+            Assert.That(session.Undo(), Is.False);
+            Assert.That(Signature(session.Board), Is.EqualTo(initialBoard));
+            Assert.That(session.Score, Is.EqualTo(initialScore));
+            Assert.That(session.Current, Is.EqualTo(initialCurrent));
+            Assert.That(session.Next, Is.EqualTo(initialNext));
+            Assert.That(session.RandomState, Is.EqualTo(initialRandom));
+            Assert.That(session.NextTileId, Is.EqualTo(initialNextId));
+        }
+
+        [Test]
+        public void Undo_MoreThanCapacity_KeepsOnlyTenMostRecentTurns()
+        {
+            GameSession session = NewSession(914UL);
+            GameSession oldestRetained = null;
+            int totalTurns = GameSession.MaximumUndoHistory + 5;
+
+            for (int turn = 0; turn < totalTurns; turn++)
+            {
+                Assert.That(DropAnyValid(session).Accepted, Is.True);
+                if (turn == totalTurns - GameSession.MaximumUndoHistory - 1)
+                {
+                    oldestRetained = new LoadGameCommand(
+                        new MutableWeekProvider(Week)).Execute(
+                            new SaveGameCommand().Execute(session));
+                }
+            }
+
+            Assert.That(oldestRetained, Is.Not.Null);
+            Assert.That(
+                session.UndoCount,
+                Is.EqualTo(GameSession.MaximumUndoHistory));
+            for (int i = 0; i < GameSession.MaximumUndoHistory; i++)
+                Assert.That(session.Undo(), Is.True);
+
+            Assert.That(session.CanUndo, Is.False);
+            AssertPlayableStateEqual(oldestRetained, session);
+        }
+
+        [Test]
+        public void Load_LegacyOversizedUndoHistory_RetainsNewestTenEntries()
+        {
+            MutableWeekProvider week = new MutableWeekProvider(Week);
+            GameSession source = GameSession.CreateNew(
+                new GameRules(),
+                915UL,
+                GameSession.DefaultStream,
+                week);
+            int legacyHistoryLength = GameSession.MaximumUndoHistory + 5;
+            SerializablePlayableState[] legacyHistory =
+                new SerializablePlayableState[legacyHistoryLength];
+            GameSession oldestRetained = null;
+
+            for (int turn = 0; turn < legacyHistoryLength; turn++)
+            {
+                SerializableGameState beforeDrop =
+                    new SaveGameCommand().Execute(source);
+                legacyHistory[turn] = beforeDrop.Playable;
+                if (turn == legacyHistoryLength - GameSession.MaximumUndoHistory)
+                {
+                    oldestRetained = new LoadGameCommand(week).Execute(beforeDrop);
+                }
+
+                Assert.That(DropAnyValid(source).Accepted, Is.True);
+            }
+
+            SerializableGameState legacySave =
+                new SaveGameCommand().Execute(source);
+            legacySave.UndoHistory = legacyHistory;
+            GameSession loaded = new LoadGameCommand(week).Execute(legacySave);
+
+            Assert.That(oldestRetained, Is.Not.Null);
+            Assert.That(
+                loaded.UndoCount,
+                Is.EqualTo(GameSession.MaximumUndoHistory));
+            for (int i = 0; i < GameSession.MaximumUndoHistory; i++)
+                Assert.That(loaded.Undo(), Is.True);
+            AssertPlayableStateEqual(oldestRetained, loaded);
+        }
+
+        [Test]
+        public void Undo_RepeatingSameDrop_ReplaysDeterministically()
+        {
+            GameSession session = NewSession(911UL);
+            TurnResult first = session.Drop(3);
+            string boardAfter = Signature(session.Board);
+            BigInteger scoreAfter = session.Score;
+            TileValue currentAfter = session.Current;
+            TileValue nextAfter = session.Next;
+            GeneratorState randomAfter = session.RandomState;
+            long nextIdAfter = session.NextTileId;
+
+            Assert.That(first.Accepted, Is.True);
+            Assert.That(session.Undo(), Is.True);
+            TurnResult replay = session.Drop(3);
+
+            Assert.That(replay.Accepted, Is.True);
+            Assert.That(Signature(session.Board), Is.EqualTo(boardAfter));
+            Assert.That(session.Score, Is.EqualTo(scoreAfter));
+            Assert.That(session.Current, Is.EqualTo(currentAfter));
+            Assert.That(session.Next, Is.EqualTo(nextAfter));
+            Assert.That(session.RandomState, Is.EqualTo(randomAfter));
+            Assert.That(session.NextTileId, Is.EqualTo(nextIdAfter));
+        }
+
+        [Test]
+        public void Undo_NewDropAfterUndo_PreservesEarlierHistoryWithoutRedoBranch()
+        {
+            GameSession session = NewSession(912UL);
+            Assert.That(session.Drop(0).Accepted, Is.True);
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(session.Drop(2).Accepted, Is.True);
+            Assert.That(session.UndoCount, Is.EqualTo(3));
+
+            Assert.That(session.Undo(), Is.True);
+            Assert.That(session.UndoCount, Is.EqualTo(2));
+            Assert.That(session.Drop(4).Accepted, Is.True);
+
+            Assert.That(session.UndoCount, Is.EqualTo(3));
+            Assert.That(session.Undo(), Is.True);
+            Assert.That(session.UndoCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Undo_FromGameOver_RestoresPlayableSnapshot()
+        {
+            MutableWeekProvider week = new MutableWeekProvider(Week);
+            GameSession source = GameSession.CreateNew(
+                new GameRules(), 913UL, GameSession.DefaultStream, week);
+            Assert.That(source.Drop(0).Accepted, Is.True);
+            SerializableGameState state = new SaveGameCommand().Execute(source);
+            SerializableTileState[] fullBoard = new SerializableTileState[40];
+            int index = 0;
+            for (int row = 0; row < 8; row++)
+            {
+                for (int column = 0; column < 5; column++)
+                {
+                    fullBoard[index] = new SerializableTileState
+                    {
+                        Id = index + 1,
+                        Value = ((row + column) % 2 == 0 ? 2 : 4)
+                            .ToString(CultureInfo.InvariantCulture),
+                        Row = row,
+                        Column = column
+                    };
+                    index++;
+                }
+            }
+
+            state.Playable.Tiles = fullBoard;
+            state.Playable.NextTileId = 41L;
+            state.Playable.GameOver = true;
+            GameSession gameOver = new LoadGameCommand(week).Execute(state);
+
+            Assert.That(gameOver.IsGameOver, Is.True);
+            Assert.That(gameOver.CanUndo, Is.True);
+            Assert.That(gameOver.Undo(), Is.True);
+            Assert.That(gameOver.IsGameOver, Is.False);
+            Assert.That(gameOver.Board.Count, Is.Zero);
         }
 
         [Test]
@@ -375,7 +554,7 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(session.Board.Count, Is.Zero);
             Assert.That(session.Score, Is.EqualTo(BigInteger.Zero));
             Assert.That(session.NextTileId, Is.EqualTo(1L));
-            Assert.That(session.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(session.UndoCount, Is.Zero);
             Assert.That(session.Records.GlobalScore, Is.EqualTo(global));
             Assert.That(session.Records.AcceptedTurns, Is.EqualTo(turns));
             Assert.That(session.Current, Is.EqualTo(expectedCurrent));
@@ -384,7 +563,7 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void SaveLoad_RestoresCompleteStatePendingUndoAndWeekSafely()
+        public void SaveLoad_RestoresCompleteStateAndFullUndoHistorySafely()
         {
             MutableWeekProvider week = new MutableWeekProvider(Week);
             GameSession original = GameSession.CreateNew(
@@ -393,14 +572,20 @@ namespace NumberDrop.Tests.EditMode
                 GameSession.DefaultStream,
                 week);
             original.Drop(1);
+            original.Drop(2);
+            original.Drop(3);
             SerializableGameState saved = new SaveGameCommand().Execute(original);
 
             GameSession loaded = new LoadGameCommand(week).Execute(saved);
 
             AssertSessionsEqual(original, loaded);
             Assert.That(loaded.CanUndo, Is.True);
-            Assert.That(loaded.Undo(), Is.True);
-            Assert.That(original.Undo(), Is.True);
+            Assert.That(loaded.UndoCount, Is.EqualTo(3));
+            while (loaded.CanUndo)
+            {
+                Assert.That(loaded.Undo(), Is.True);
+                Assert.That(original.Undo(), Is.True);
+            }
             AssertSessionsEqual(original, loaded);
 
             SerializableGameState savedAgain = new SaveGameCommand().Execute(loaded);
@@ -492,7 +677,6 @@ namespace NumberDrop.Tests.EditMode
                 BigInteger.Zero,
                 nextTileId,
                 false,
-                1,
                 new PlayerRecords(Week),
                 new MutableWeekProvider(Week));
         }
@@ -521,7 +705,7 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(actual.Next, Is.EqualTo(expected.Next));
             Assert.That(actual.NextTileId, Is.EqualTo(expected.NextTileId));
             Assert.That(actual.IsGameOver, Is.EqualTo(expected.IsGameOver));
-            Assert.That(actual.UndoUsesRemaining, Is.EqualTo(expected.UndoUsesRemaining));
+            Assert.That(actual.UndoCount, Is.EqualTo(expected.UndoCount));
             Assert.That(actual.RandomState, Is.EqualTo(expected.RandomState));
             Assert.That(actual.Records.GlobalScore, Is.EqualTo(expected.Records.GlobalScore));
             Assert.That(actual.Records.WeeklyScore, Is.EqualTo(expected.Records.WeeklyScore));
@@ -529,6 +713,32 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(actual.Records.HighestTile, Is.EqualTo(expected.Records.HighestTile));
             Assert.That(actual.Records.AcceptedTurns, Is.EqualTo(expected.Records.AcceptedTurns));
             Assert.That(actual.Records.MergeGroups, Is.EqualTo(expected.Records.MergeGroups));
+        }
+
+        private static TurnResult DropAnyValid(GameSession session)
+        {
+            for (int column = 0; column < session.Board.Columns; column++)
+            {
+                BoardPosition ignored;
+                if (session.Board.TryGetLandingPosition(column, out ignored))
+                    return session.Drop(column);
+            }
+
+            Assert.Fail("Expected at least one valid column.");
+            return null;
+        }
+
+        private static void AssertPlayableStateEqual(
+            GameSession expected,
+            GameSession actual)
+        {
+            Assert.That(Signature(actual.Board), Is.EqualTo(Signature(expected.Board)));
+            Assert.That(actual.Score, Is.EqualTo(expected.Score));
+            Assert.That(actual.Current, Is.EqualTo(expected.Current));
+            Assert.That(actual.Next, Is.EqualTo(expected.Next));
+            Assert.That(actual.NextTileId, Is.EqualTo(expected.NextTileId));
+            Assert.That(actual.IsGameOver, Is.EqualTo(expected.IsGameOver));
+            Assert.That(actual.RandomState, Is.EqualTo(expected.RandomState));
         }
 
         private sealed class MutableWeekProvider : IWeekProvider

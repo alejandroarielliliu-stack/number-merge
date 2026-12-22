@@ -37,3 +37,13 @@ Idempotence validation executes `BuildAll` twice, then checks component counts, 
 - Visual validation: all five requested gameplay resolutions plus the 1080x2340 pause overlay were captured and inspected; PNG dimensions match their filenames exactly.
 - Project code: no compiler errors, assertion failures, null-reference errors or missing-reference errors in the successful runs. Unity emitted non-project licensing/asset-worker shutdown diagnostics in batch mode.
 - One validator process crashed natively in Unity's `TcpMessagingSession` after already reporting success; an immediate clean retry repeated the validation, exited normally and returned code 0. No Number Drop stack frame was involved.
+
+## V3 validation scope
+
+The V3 suites add coverage for ten consecutive undo operations, deterministic replay, branch
+semantics, game-over undo, multi-snapshot save/load, corrupt-history rejection/backup, exact
+staging column centers, immediate real-next synchronization, zero release/start delta, invalid
+horizontal-only feedback, fixed audio pool, 16 assigned cues and configurable 20% faster merges.
+
+Final counts, setup hashes, portrait capture paths, motion-video path and APK checks are written
+here after the automated validation run; earlier V2 counts above remain historical evidence.

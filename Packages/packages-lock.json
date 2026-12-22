@@ -205,6 +205,18 @@
       "source": "builtin",
       "dependencies": {}
     },
+    "com.unity.ml-agents": {
+      "version": "https://github.com/Unity-Technologies/ml-agents.git?path=/com.unity.ml-agents#960137726cb4585c32342b4abce9f803cf570731",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.ai.inference": "2.6.1",
+        "com.unity.modules.imageconversion": "1.0.0",
+        "com.unity.modules.jsonserialize": "1.0.0",
+        "com.unity.modules.physics": "1.0.0"
+      },
+      "hash": "960137726cb4585c32342b4abce9f803cf570731"
+    },
     "com.unity.multiplayer.center": {
       "version": "1.0.1",
       "depth": 0,

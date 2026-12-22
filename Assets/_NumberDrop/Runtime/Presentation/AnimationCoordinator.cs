@@ -5,6 +5,7 @@ using NumberDrop.Config;
 using NumberDrop.Domain;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NumberDrop.Presentation
 {
@@ -64,26 +65,76 @@ namespace NumberDrop.Presentation
             new ProfilerMarker("NumberDrop.TileAnimation");
         [SerializeField] private BoardView boardView;
         [SerializeField] private AnimationConfig config;
+        [SerializeField] private Image dropTrail;
         private Coroutine _routine;
+        private Coroutine _trailFadeRoutine;
         private Action _completion;
         private BoardSnapshot _lastAuthoritative;
 
         public bool IsAnimating { get { return _routine != null; } }
         public TurnAnimationSequence ActiveSequence { get; private set; }
         public event Action<MergeWave> WaveStarted;
+        public event Action LandingReached;
+        public event Action<BoardPosition, Color> LandingImpacted;
+        public event Action<MergeWave> MergeImpacted;
+        public float LastDropStartY { get { return _lastDropStartY; } private set { _lastDropStartY = value; } }
+        private float _lastDropStartY;
+        public float PlaybackSpeed { get; private set; } = 1f;
 
         public void Configure(BoardView board, AnimationConfig animationConfig)
         { boardView = board; config = animationConfig; }
 
+        public void ConfigureTrail(Image trailImage)
+        {
+            dropTrail = trailImage;
+            if (dropTrail != null) dropTrail.gameObject.SetActive(false);
+        }
+
+        public void SetPlaybackSpeed(float speed)
+        {
+            if (float.IsNaN(speed) || float.IsInfinity(speed) || speed <= 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(speed));
+            }
+
+            PlaybackSpeed = speed;
+        }
+
+        public float EstimateScoreAnimationDuration(TurnResult result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            float drop = config == null
+                ? AnimationConfig.DefaultDropDuration
+                : config.DropDuration;
+            float merge = config == null
+                ? AnimationConfig.DefaultMergeConvergeDuration
+                : config.MergeDuration;
+            return Mathf.Max(
+                0.02f,
+                (drop + result.WaveCount * merge) / PlaybackSpeed);
+        }
+
         public bool Play(TurnResult result, Action completion)
+        {
+            if (boardView == null || result == null || !result.Spawn.HasValue) return false;
+            Vector2 start = boardView.GetSpawnEntryPosition(result.Spawn.Value.Position.Column);
+            return Play(result, start, SpawnScale, completion);
+        }
+
+        public bool Play(
+            TurnResult result,
+            Vector2 dropStart,
+            float startScale,
+            Action completion)
         {
             if (result == null || !result.Accepted || !result.Spawn.HasValue || boardView == null) return false;
             if (_routine != null) return false;
             ActiveSequence = new TurnAnimationSequence(result);
             _lastAuthoritative = result.After;
             _completion = completion;
+            LastDropStartY = dropStart.y;
             using (TileAnimationMarker.Auto())
-                _routine = StartCoroutine(PlayRoutine(result));
+                _routine = StartCoroutine(PlayRoutine(result, dropStart, startScale));
             return true;
         }
 
@@ -101,24 +152,42 @@ namespace NumberDrop.Presentation
         {
             if (_routine != null) StopCoroutine(_routine);
             _routine = null;
+            if (_trailFadeRoutine != null) StopCoroutine(_trailFadeRoutine);
+            _trailFadeRoutine = null;
+            if (dropTrail != null) dropTrail.gameObject.SetActive(false);
             _completion = null;
             ActiveSequence = null;
             _lastAuthoritative = null;
             if (authoritativeBoard != null && boardView != null) boardView.Synchronize(authoritativeBoard);
         }
 
-        private IEnumerator PlayRoutine(TurnResult result)
+        private IEnumerator PlayRoutine(
+            TurnResult result,
+            Vector2 dropStart,
+            float startScale)
         {
             TileSpawn spawn = result.Spawn.Value;
             TileView dropped = boardView.AddSpawn(spawn);
             RectTransform dropRect = dropped.RectTransform;
-            Vector2 start = boardView.GetSpawnEntryPosition(spawn.Position.Column);
             Vector2 end = boardView.GetPosition(spawn.Position);
-            dropRect.anchoredPosition = start;
-            dropRect.localScale = Vector3.one * SpawnScale;
+            Color tileColor = boardView.GetVisualStyle(spawn.Value).Fill;
+            dropRect.anchoredPosition = dropStart;
+            dropRect.localScale = Vector3.one * startScale;
             float distanceFactor = Mathf.Max(0.35f, (spawn.Position.Row + 1f) / Mathf.Max(1f, boardView.Layout.Rows));
-            yield return AnimatePositionAndScale(dropRect, start, end, SpawnScale, 1f, DropDuration * distanceFactor, DropCurve);
+            yield return AnimateDropWithTrail(
+                dropRect,
+                dropStart,
+                end,
+                startScale,
+                1f,
+                DropDuration * distanceFactor,
+                DropCurve,
+                tileColor);
             dropped.SetPosition(spawn.Position);
+            Action landed = LandingReached;
+            if (landed != null) landed();
+            Action<BoardPosition, Color> impacted = LandingImpacted;
+            if (impacted != null) impacted(spawn.Position, tileColor);
             yield return Pulse(dropRect, LandingDuration);
 
             MergeWave[] waves = result.GetWaves();
@@ -129,7 +198,7 @@ namespace NumberDrop.Presentation
                 yield return AnimateMerges(waves[waveIndex]);
                 TileMovement[] movements = waves[waveIndex].GetGravityMovements();
                 if (movements.Length > 0) yield return AnimateGravity(movements);
-                if (waveIndex < waves.Length - 1) yield return Delay(BetweenWavesDuration);
+                if (waveIndex < waves.Length - 1) yield return Delay(CascadeWaveDelay);
             }
 
             boardView.Synchronize(result.After);
@@ -166,7 +235,7 @@ namespace NumberDrop.Presentation
                 }
             }
 
-            float duration = MergeDuration;
+            float duration = MergeConvergeDuration;
             if (duration > 0f)
             {
                 float elapsed = 0f;
@@ -178,12 +247,14 @@ namespace NumberDrop.Presentation
                     {
                         RectTransform rect = absorbedViews[i].RectTransform;
                         rect.anchoredPosition = Vector2.LerpUnclamped(absorbedStarts[i], absorbedEnds[i], t);
-                        rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.12f, t);
+                        rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.88f, t);
                     }
                     yield return null;
                 }
             }
 
+            Action<MergeWave> impacted = MergeImpacted;
+            if (impacted != null) impacted(wave);
             for (int i = 0; i < absorbedViews.Count; i++) boardView.Release(absorbedViews[i].TileId);
             for (int i = 0; i < merges.Length; i++)
             {
@@ -193,7 +264,8 @@ namespace NumberDrop.Presentation
                 boardView.SetTileValueAndPosition(merge.SurvivorAfter.Id, merge.SurvivorAfter);
                 survivor.RectTransform.localScale = Vector3.one;
             }
-            yield return Pulse(survivors, LandingDuration * 1.45f);
+            yield return Pulse(survivors, MergeResultPulseDuration);
+            if (PostMergeDelay > 0f) yield return Delay(PostMergeDelay);
         }
 
         private IEnumerator AnimateGravity(TileMovement[] movements)
@@ -267,7 +339,6 @@ namespace NumberDrop.Presentation
                     TileView view = views[i];
                     if (view == null) continue;
                     view.RectTransform.localScale = Vector3.one * scale;
-                    view.SetHighlightStrength(1f + wave * 2.4f);
                 }
                 yield return null;
             }
@@ -276,8 +347,87 @@ namespace NumberDrop.Presentation
                 TileView view = views[i];
                 if (view == null) continue;
                 view.RectTransform.localScale = Vector3.one;
-                view.SetHighlightStrength(1f);
             }
+        }
+
+        private IEnumerator AnimateDropWithTrail(
+            RectTransform rect,
+            Vector2 start,
+            Vector2 end,
+            float startScale,
+            float endScale,
+            float duration,
+            AnimationCurve curve,
+            Color tileColor)
+        {
+            if (dropTrail != null)
+            {
+                if (_trailFadeRoutine != null) { StopCoroutine(_trailFadeRoutine); _trailFadeRoutine = null; }
+                dropTrail.gameObject.SetActive(true);
+                dropTrail.transform.SetAsFirstSibling();
+                Color trailColor = tileColor;
+                trailColor.a = 0.62f;
+                dropTrail.color = trailColor;
+            }
+
+            if (duration <= 0f)
+            {
+                rect.anchoredPosition = end;
+                rect.localScale = Vector3.one * endScale;
+                if (dropTrail != null) dropTrail.gameObject.SetActive(false);
+                yield break;
+            }
+
+            float cellWidth = boardView == null ? 72f : boardView.Layout.CellSize.x;
+            float cellHeight = boardView == null ? 72f : boardView.Layout.CellSize.y;
+            float maxTrailHeight = cellHeight * 3.1f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = curve.Evaluate(Mathf.Clamp01(elapsed / duration));
+                Vector2 pos = Vector2.LerpUnclamped(start, end, t);
+                rect.anchoredPosition = pos;
+                rect.localScale = Vector3.one * Mathf.LerpUnclamped(startScale, endScale, t);
+                if (dropTrail != null)
+                {
+                    float travel = Mathf.Max(0f, start.y - pos.y);
+                    float trailHeight = Mathf.Min(maxTrailHeight, travel + cellHeight * 0.35f);
+                    RectTransform tr = dropTrail.rectTransform;
+                    tr.sizeDelta = new Vector2(cellWidth, trailHeight);
+                    tr.anchoredPosition = new Vector2(pos.x, pos.y);
+                }
+                yield return null;
+            }
+
+            rect.anchoredPosition = end;
+            rect.localScale = Vector3.one * endScale;
+            if (dropTrail != null && isActiveAndEnabled)
+            {
+                _trailFadeRoutine = StartCoroutine(FadeTrailOut(0.11f / PlaybackSpeed));
+            }
+            else if (dropTrail != null)
+            {
+                dropTrail.gameObject.SetActive(false);
+            }
+        }
+
+        private IEnumerator FadeTrailOut(float duration)
+        {
+            if (dropTrail == null) yield break;
+            Color start = dropTrail.color;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                Color c = start;
+                c.a = start.a * (1f - t);
+                dropTrail.color = c;
+                yield return null;
+            }
+            dropTrail.gameObject.SetActive(false);
+            _trailFadeRoutine = null;
         }
 
         private static IEnumerator AnimatePositionAndScale(
@@ -309,11 +459,13 @@ namespace NumberDrop.Presentation
             while (elapsed < duration) { elapsed += Time.unscaledDeltaTime; yield return null; }
         }
 
-        private float DropDuration { get { return config == null ? 0.30f : config.DropDuration; } }
-        private float LandingDuration { get { return config == null ? 0.10f : config.LandingDuration; } }
-        private float MergeDuration { get { return config == null ? 0.17f : config.MergeDuration; } }
-        private float BetweenWavesDuration { get { return config == null ? 0.08f : config.BetweenWavesDuration; } }
-        private float SpawnScale { get { return config == null ? 0.82f : config.SpawnScale; } }
+        private float DropDuration { get { return (config == null ? AnimationConfig.DefaultDropDuration : config.DropDuration) / PlaybackSpeed; } }
+        private float LandingDuration { get { return (config == null ? AnimationConfig.DefaultLandingDuration : config.LandingDuration) / PlaybackSpeed; } }
+        private float MergeConvergeDuration { get { return (config == null ? AnimationConfig.DefaultMergeConvergeDuration : config.MergeConvergeDuration) / PlaybackSpeed; } }
+        private float MergeResultPulseDuration { get { return (config == null ? AnimationConfig.DefaultMergeResultPulseDuration : config.MergeResultPulseDuration) / PlaybackSpeed; } }
+        private float PostMergeDelay { get { return (config == null ? AnimationConfig.DefaultPostMergeDelay : config.PostMergeDelay) / PlaybackSpeed; } }
+        private float CascadeWaveDelay { get { return (config == null ? AnimationConfig.DefaultCascadeWaveDelay : config.CascadeWaveDelay) / PlaybackSpeed; } }
+        private float SpawnScale { get { return config == null ? AnimationConfig.DefaultSpawnScale : config.SpawnScale; } }
         private AnimationCurve DropCurve { get { return config == null || config.DropCurve == null ? AnimationCurve.Linear(0,0,1,1) : config.DropCurve; } }
         private AnimationCurve MergeCurve { get { return config == null || config.MergeCurve == null ? AnimationCurve.Linear(0,0,1,1) : config.MergeCurve; } }
     }

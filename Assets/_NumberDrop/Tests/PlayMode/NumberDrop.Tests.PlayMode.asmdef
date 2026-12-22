@@ -4,12 +4,14 @@
   "references": [
     "NumberDrop.Domain",
     "NumberDrop.Application",
+    "NumberDrop.AI",
     "NumberDrop.Config",
     "NumberDrop.Infrastructure",
     "NumberDrop.Presentation",
     "UnityEngine.UI",
     "Unity.TextMeshPro",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "Unity.ML-Agents"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

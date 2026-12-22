@@ -628,3 +628,9 @@ Sí deben conservarse como experiencia: proporción vertical, jerarquía de HUD,
 - Las decisiones D-01 a D-08 fueron aprobadas con precisiones normativas el 2026-07-22.
 - Esta fase autoriza exclusivamente Domain, Application, assembly definitions y pruebas EditMode.
 - Escenas, prefabs, UI, presentación y cambios de build Android permanecen fuera de alcance hasta la siguiente revisión.
+
+## Sustitución deliberada en V3
+
+La limitación antigua `UNDO ×1` ya no es normativa. V3 autoriza como único cambio de gameplay
+un undo repetible hasta el estado inicial de la partida. Se conservan sin cambios tablero 5×8,
+fusión de componentes, gravedad, cascadas, puntuación, dificultades, game over y PCG32.
