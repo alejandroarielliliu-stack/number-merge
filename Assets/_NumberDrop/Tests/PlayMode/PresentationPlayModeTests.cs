@@ -74,16 +74,16 @@ namespace NumberDrop.Tests.PlayMode
         [Test]
         public void BoardSynchronize_CreatesExpectedTile()
         {
-            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(7, 2))));
+            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(5, 2))));
             Assert.AreEqual(1, _board.VisibleTileCount); Assert.IsTrue(_board.TryGetTile(7, out _));
         }
 
         [Test]
         public void BoardSynchronize_PreservesViewIdentityByTileId()
         {
-            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(7, 2))));
+            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(5, 2))));
             _board.TryGetTile(7, out TileView before);
-            _board.Synchronize(BoardWith(new TileState(7, 4, new BoardPosition(6, 2))));
+            _board.Synchronize(BoardWith(new TileState(7, 4, new BoardPosition(4, 2))));
             _board.TryGetTile(7, out TileView after);
             Assert.AreSame(before, after); Assert.AreEqual(new TileValue(4), after.Value);
         }
@@ -91,7 +91,7 @@ namespace NumberDrop.Tests.PlayMode
         [Test]
         public void BoardSynchronize_RemovesOrphanedTile()
         {
-            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(7, 2))));
+            _board.Synchronize(BoardWith(new TileState(7, 2, new BoardPosition(5, 2))));
             _board.Synchronize(new BoardState());
             Assert.AreEqual(0, _board.VisibleTileCount); Assert.AreEqual(40, _pool.AvailableCount);
         }
@@ -99,9 +99,9 @@ namespace NumberDrop.Tests.PlayMode
         [Test]
         public void BoardSynchronize_AcceptsSnapshotRecovery()
         {
-            BoardSnapshot snapshot = new BoardSnapshot(8, 5, new[] { new TileState(11, 8, new BoardPosition(7, 4)) });
+            BoardSnapshot snapshot = new BoardSnapshot(6, 5, new[] { new TileState(11, 8, new BoardPosition(5, 4)) });
             _board.Synchronize(snapshot);
-            Assert.IsTrue(_board.TryGetTile(11, out TileView view)); Assert.AreEqual(new BoardPosition(7, 4), view.Position);
+            Assert.IsTrue(_board.TryGetTile(11, out TileView view)); Assert.AreEqual(new BoardPosition(5, 4), view.Position);
         }
 
         [Test] public void BoardView_V2HasNoVisibleGridCells() { Assert.AreEqual(0, _board.GridCellCount); }
@@ -110,7 +110,7 @@ namespace NumberDrop.Tests.PlayMode
         public void TileView_BindFormatsAndStylesValue()
         {
             TileView view = _pool.Rent(_board.StaticTileLayer);
-            view.Bind(3, new TileValue(2048), new BoardPosition(7, 0), _catalog);
+            view.Bind(3, new TileValue(2048), new BoardPosition(5, 0), _catalog);
             Assert.AreEqual(3, view.TileId); Assert.AreNotEqual(Color.clear, view.Fill.color);
         }
 
@@ -159,7 +159,7 @@ namespace NumberDrop.Tests.PlayMode
         [Test]
         public void DropPreview_ShowValidTracksValidity()
         {
-            DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(7, 2), true);
+            DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(5, 2), true);
             Assert.IsTrue(preview.IsVisible); Assert.IsTrue(preview.IsValid);
         }
 
@@ -167,7 +167,7 @@ namespace NumberDrop.Tests.PlayMode
         public void DropPreview_ValidPressShowsGhostAtExactLandingCell()
         {
             DropPreviewView preview = CreatePreview();
-            BoardPosition landing = new BoardPosition(5, 3);
+            BoardPosition landing = new BoardPosition(4, 3);
 
             preview.Show(_board.Layout, landing, true, new TileValue(16), true);
 
@@ -181,7 +181,7 @@ namespace NumberDrop.Tests.PlayMode
         {
             DropPreviewView preview = CreatePreview();
 
-            preview.Show(_board.Layout, new BoardPosition(7, 2), true, new TileValue(8), false);
+            preview.Show(_board.Layout, new BoardPosition(5, 2), true, new TileValue(8), false);
 
             Assert.IsTrue(preview.IsVisible);
             Assert.IsFalse(preview.IsLandingGhostVisible);
@@ -246,7 +246,7 @@ namespace NumberDrop.Tests.PlayMode
         [Test]
         public void DropPreview_HideDeactivatesObject()
         {
-            DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(7, 2), true); preview.Hide();
+            DropPreviewView preview = CreatePreview(); preview.Show(_board.Layout, new BoardPosition(5, 2), true); preview.Hide();
             Assert.IsFalse(preview.IsVisible);
         }
 

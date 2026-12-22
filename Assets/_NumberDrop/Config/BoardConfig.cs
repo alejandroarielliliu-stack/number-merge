@@ -12,7 +12,7 @@ namespace NumberDrop.Config
         [SerializeField] private MergeMode mergeMode = MergeMode.Adjacent;
         [SerializeField] private Vector2 tileVisualSize = new Vector2(72f, 72f);
         [SerializeField] private Vector2 tileSpacing = new Vector2(4f, 4f);
-        [SerializeField] private Vector4 boardMargins = new Vector4(8f, 8f, 8f, 8f);
+        [SerializeField] private Vector4 boardMargins = new Vector4(6f, 6f, 6f, 6f);
 
         public int Columns { get { return columns; } }
         public int Rows { get { return rows; } }
@@ -28,14 +28,14 @@ namespace NumberDrop.Config
             mergeMode = MergeMode.Adjacent;
             tileVisualSize = new Vector2(72f, 72f);
             tileSpacing = new Vector2(4f, 4f);
-            boardMargins = new Vector4(8f, 8f, 8f, 8f);
+            boardMargins = new Vector4(6f, 6f, 6f, 6f);
         }
 
         public void ApplyVisualDefaults()
         {
             tileVisualSize = new Vector2(72f, 72f);
             tileSpacing = new Vector2(4f, 4f);
-            boardMargins = new Vector4(8f, 8f, 8f, 8f);
+            boardMargins = new Vector4(6f, 6f, 6f, 6f);
         }
 
         public void SetDimensions(int newColumns, int newRows)
@@ -53,7 +53,7 @@ namespace NumberDrop.Config
 
             if (rows != GameRules.DefaultRows)
             {
-                errors.Add("Rows must be exactly 8 for rules version 1.");
+                errors.Add("Rows must be exactly 6 for rules version 1.");
             }
 
             if (!System.Enum.IsDefined(typeof(MergeMode), mergeMode))

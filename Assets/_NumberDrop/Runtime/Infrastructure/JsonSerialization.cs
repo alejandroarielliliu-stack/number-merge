@@ -98,12 +98,16 @@ namespace NumberDrop.Infrastructure
             if (state.Version != SerializableGameState.CurrentVersion)
                 return Fail("Unsupported game-state version.", out error);
             if (state.Rows != GameRules.DefaultRows || state.Columns != GameRules.DefaultColumns)
-                return Fail("Board dimensions must be 5 × 8.", out error);
+                return Fail("Board dimensions must be 5 × 6.", out error);
             if (!EnumName<GameDifficulty>(state.Difficulty) || !EnumName<MergeMode>(state.MergeMode))
                 return Fail("Difficulty or merge mode is invalid.", out error);
             if (!TryValidatePlayable(state.Playable, state.Rows, state.Columns, out error)) return false;
             if (state.UndoHistory == null)
                 return Fail("Undo history is missing.", out error);
+            if (state.UndoUsesRemaining < 0 || state.UndoUsesRemaining > GameRules.MaximumUndoUses)
+                return Fail("Undo counter is invalid.", out error);
+            if (state.UndoUsesRemaining == 0 && state.UndoHistory.Length > 0)
+                return Fail("Undo history cannot exist when no undo uses remain.", out error);
             for (int i = 0; i < state.UndoHistory.Length; i++)
             {
                 if (!TryValidatePlayable(state.UndoHistory[i], state.Rows, state.Columns, out error))
@@ -160,6 +164,7 @@ namespace NumberDrop.Infrastructure
                 return Fail("PCG32 state is invalid.", out error);
 
             bool[,] occupied = new bool[rows, columns];
+            bool hasOverflowMove = false;
             long highestId = 0;
             System.Collections.Generic.HashSet<long> ids = new System.Collections.Generic.HashSet<long>();
             for (int i = 0; i < playable.Tiles.Length; i++)
@@ -173,6 +178,7 @@ namespace NumberDrop.Infrastructure
                 if (occupied[tile.Row, tile.Column] || !ids.Add(tile.Id))
                     return Fail("Saved tile positions and IDs must be unique.", out error);
                 occupied[tile.Row, tile.Column] = true;
+                if (tile.Row == 0 && value == current) hasOverflowMove = true;
                 if (tile.Id > highestId) highestId = tile.Id;
             }
 
@@ -189,8 +195,9 @@ namespace NumberDrop.Infrastructure
             }
 
             bool full = playable.Tiles.Length == rows * columns;
-            if (playable.GameOver != full)
-                return Fail("Game-over flag does not match board fullness.", out error);
+            bool expectedGameOver = full && !hasOverflowMove;
+            if (playable.GameOver != expectedGameOver)
+                return Fail("Game-over flag does not match board state.", out error);
             error = null;
             return true;
         }

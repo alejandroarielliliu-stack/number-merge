@@ -448,7 +448,12 @@ namespace NumberDrop.Presentation
         {
             if (!IsReady || column < 0 || column >= _context.Sessions.Session.Board.Columns) return;
             BoardPosition landing;
-            bool valid = _context.Sessions.Session.Board.TryGetLandingPosition(column, out landing);
+            bool isOverflow;
+            bool valid = _context.Sessions.Session.Board.TryGetDropTarget(
+                column,
+                _context.Sessions.Session.Current,
+                out landing,
+                out isOverflow);
             if (!valid) landing = new BoardPosition(0, column);
             dropPreviewView.Show(
                 boardView.Layout,

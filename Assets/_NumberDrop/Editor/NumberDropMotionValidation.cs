@@ -76,19 +76,19 @@ namespace NumberDrop.Editor
                 BoardState beforeDrop = CreateBeforeDropBoard();
                 board.Synchronize(beforeDrop);
                 caption.text = "ACTIVE TILE - DROP STAGING AREA";
-                preview.Show(board.Layout, new BoardPosition(6, 0), true, new TileValue(8));
+                preview.Show(board.Layout, new BoardPosition(4, 0), true, new TileValue(8));
                 Hold(12, ref frame, canvas, camera, board);
                 for (int i = 0; i < 36; i++)
                 {
                     int column = Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(0f, 2f, Ease(i / 35f))), 0, 4);
-                    preview.Show(board.Layout, new BoardPosition(6, column), true, new TileValue(8));
+                    preview.Show(board.Layout, new BoardPosition(4, column), true, new TileValue(8));
                     CaptureFrame(frame++, canvas, camera, board);
                 }
 
                 Vector2 dropStart = board.ConvertCenterToAnimatedLayer(preview.RectTransform);
                 float releaseY = dropStart.y;
                 nextTile.Show(new TileValue(4), new TileValue(16));
-                TileSpawn spawn = new TileSpawn(9001L, new TileValue(8), new BoardPosition(6, 2));
+                TileSpawn spawn = new TileSpawn(9001L, new TileValue(8), new BoardPosition(4, 2));
                 TileView falling = board.AddSpawn(spawn);
                 falling.RectTransform.anchoredPosition = dropStart;
                 falling.RectTransform.localScale = Vector3.one;
@@ -138,7 +138,7 @@ namespace NumberDrop.Editor
                 if (!board.TryGetTile(9001L, out cascadeTile) || !board.TryGetTile(12L, out cascadeAbsorbed))
                     throw new InvalidOperationException("Motion validation cascade tiles are missing.");
                 Vector2 gravityStart = cascadeTile.RectTransform.anchoredPosition;
-                Vector2 gravityEnd = board.GetPosition(new BoardPosition(7, 2));
+                Vector2 gravityEnd = board.GetPosition(new BoardPosition(5, 2));
                 for (int i = 0; i < 14; i++)
                 {
                     cascadeTile.RectTransform.anchoredPosition =
@@ -247,32 +247,32 @@ namespace NumberDrop.Editor
         private static BoardState CreateBeforeDropBoard()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(new TileState(1L, new TileValue(8), new BoardPosition(7, 2)));
-            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(7, 0)));
-            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(7, 4)));
-            board.PlaceTile(new TileState(12L, new TileValue(16), new BoardPosition(7, 1)));
-            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(6, 4)));
+            board.PlaceTile(new TileState(1L, new TileValue(8), new BoardPosition(5, 2)));
+            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(5, 0)));
+            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(5, 4)));
+            board.PlaceTile(new TileState(12L, new TileValue(16), new BoardPosition(5, 1)));
+            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(4, 4)));
             return board;
         }
 
         private static BoardState CreateAfterFirstMergeBoard()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(new TileState(9001L, new TileValue(16), new BoardPosition(6, 2)));
-            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(7, 0)));
-            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(7, 4)));
-            board.PlaceTile(new TileState(12L, new TileValue(16), new BoardPosition(7, 1)));
-            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(6, 4)));
+            board.PlaceTile(new TileState(9001L, new TileValue(16), new BoardPosition(4, 2)));
+            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(5, 0)));
+            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(5, 4)));
+            board.PlaceTile(new TileState(12L, new TileValue(16), new BoardPosition(5, 1)));
+            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(4, 4)));
             return board;
         }
 
         private static BoardState CreateAfterCascadeBoard()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(new TileState(9001L, new TileValue(32), new BoardPosition(7, 2)));
-            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(7, 0)));
-            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(7, 4)));
-            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(6, 4)));
+            board.PlaceTile(new TileState(9001L, new TileValue(32), new BoardPosition(5, 2)));
+            board.PlaceTile(new TileState(10L, new TileValue(2), new BoardPosition(5, 0)));
+            board.PlaceTile(new TileState(11L, new TileValue(4), new BoardPosition(5, 4)));
+            board.PlaceTile(new TileState(13L, new TileValue(32), new BoardPosition(4, 4)));
             return board;
         }
 
@@ -280,8 +280,8 @@ namespace NumberDrop.Editor
         {
             BoardState board = new BoardState();
             long id = 100L;
-            for (int row = 0; row < 8; row++)
-                for (int column = 0; column < 5; column++)
+            for (int row = 0; row < board.Rows; row++)
+                for (int column = 0; column < board.Columns; column++)
                     board.PlaceTile(new TileState(id++, new TileValue(BigInteger.One << ((row + column) % 10 + 1)),
                         new BoardPosition(row, column)));
             return board;
@@ -291,7 +291,7 @@ namespace NumberDrop.Editor
         {
             BoardState board = CreateAfterCascadeBoard();
             long id = 200L;
-            for (int row = 0; row < 8; row++)
+            for (int row = 0; row < board.Rows; row++)
             {
                 TileState ignored;
                 if (board.TryGetTile(new BoardPosition(row, 2), out ignored)) continue;

@@ -47,6 +47,7 @@ namespace NumberDrop.Domain
         public string MergeMode;
         public bool AllowChainMerges;
         public SerializablePlayableState Playable;
+        public int UndoUsesRemaining;
         public SerializablePlayableState[] UndoHistory;
         public SerializableRecords Records;
     }

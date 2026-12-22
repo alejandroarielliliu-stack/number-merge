@@ -12,21 +12,20 @@ namespace NumberDrop.Tests.EditMode
         private const string Week = "2026-W30";
 
         [Test]
-        public void DropLanding_EmptyColumn_UsesBottomRow()
+        public void Board_DefaultDimensionsAreFiveBySix()
         {
             BoardState board = new BoardState();
-            BoardPosition landing;
 
-            Assert.That(board.TryGetLandingPosition(2, out landing), Is.True);
-            Assert.That(landing, Is.EqualTo(new BoardPosition(7, 2)));
+            Assert.That(board.Columns, Is.EqualTo(5));
+            Assert.That(board.Rows, Is.EqualTo(6));
+            Assert.That(GameSession.MaximumUndoHistory, Is.EqualTo(1));
+            Assert.That(GameSession.DefaultUndoUsesPerGame, Is.EqualTo(1));
         }
 
         [Test]
-        public void DropLanding_StackedColumn_UsesCellAboveStack()
+        public void DropLanding_EmptyColumn_UsesBottomRow()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 7, 2));
-            board.PlaceTile(Tile(2, 4, 6, 2));
             BoardPosition landing;
 
             Assert.That(board.TryGetLandingPosition(2, out landing), Is.True);
@@ -34,7 +33,19 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void Drop_FullColumn_IsRejectedWithoutMutation()
+        public void DropLanding_StackedColumn_UsesCellAboveStack()
+        {
+            BoardState board = new BoardState();
+            board.PlaceTile(Tile(1, 2, 5, 2));
+            board.PlaceTile(Tile(2, 4, 4, 2));
+            BoardPosition landing;
+
+            Assert.That(board.TryGetLandingPosition(2, out landing), Is.True);
+            Assert.That(landing, Is.EqualTo(new BoardPosition(3, 2)));
+        }
+
+        [Test]
+        public void Drop_FullColumn_NonMatchingTop_IsRejectedWithoutMutation()
         {
             BoardState board = new BoardState();
             for (int row = 0; row < board.Rows; row++)
@@ -42,7 +53,7 @@ namespace NumberDrop.Tests.EditMode
                 board.PlaceTile(Tile(row + 1, row % 2 == 0 ? 2 : 4, row, 0));
             }
 
-            GameSession session = CustomSession(board, 2, 8, 9L);
+            GameSession session = CustomSession(board, 8, 16, 9L);
             string boardBefore = Signature(session.Board);
             GeneratorState randomBefore = session.RandomState;
             TileValue currentBefore = session.Current;
@@ -60,18 +71,63 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void OverflowMerge_FullColumnMatchingTopTile_MergesAndScores()
+        {
+            BoardState board = new BoardState();
+            int[] values = { 2, 8, 2, 8, 2, 8 };
+            for (int row = 0; row < board.Rows; row++)
+            {
+                board.PlaceTile(Tile(row + 1, values[row], row, 0));
+            }
+
+            GameSession session = CustomSession(board, 2, 16, 10L);
+            TurnResult result = session.Drop(0);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.Spawn.HasValue, Is.True);
+            Assert.That(result.Spawn.Value.Position, Is.EqualTo(new BoardPosition(0, 0)));
+            Assert.That(result.WaveCount, Is.EqualTo(1));
+            Assert.That(result.ScoreGained, Is.EqualTo(new BigInteger(4)));
+            Assert.That(session.Board.Count, Is.EqualTo(6));
+            AssertTile(session.Board, 0, 0, 1L, 4);
+            Assert.That(session.Current, Is.EqualTo(new TileValue(16)));
+            Assert.That(session.CanUndo, Is.True);
+        }
+
+        [Test]
+        public void OverflowMerge_FullColumnMatchingTopTile_TriggersCascadeAndGravity()
+        {
+            BoardState board = new BoardState();
+            int[] values = { 2, 4, 8, 16, 32, 64 };
+            for (int row = 0; row < board.Rows; row++)
+            {
+                board.PlaceTile(Tile(row + 1, values[row], row, 0));
+            }
+
+            GameSession session = CustomSession(board, 2, 4, 10L);
+            TurnResult result = session.Drop(0);
+
+            Assert.That(result.Accepted, Is.True);
+            Assert.That(result.WaveCount, Is.EqualTo(6));
+            Assert.That(result.ScoreGained, Is.EqualTo(new BigInteger(510)));
+            Assert.That(session.Board.Count, Is.EqualTo(1));
+            AssertTile(session.Board, 5, 0, 1L, 128);
+            Assert.That(session.IsGameOver, Is.False);
+        }
+
+        [Test]
         public void Merge_HorizontalPair_ProducesDoubleValue()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 7, 0));
-            board.PlaceTile(Tile(2, 2, 7, 1));
+            board.PlaceTile(Tile(1, 2, 5, 0));
+            board.PlaceTile(Tile(2, 2, 5, 1));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new[] { 2L });
 
             Assert.That(wave, Is.Not.Null);
             Assert.That(wave.MergeCount, Is.EqualTo(1));
             Assert.That(board.Count, Is.EqualTo(1));
-            AssertTile(board, 7, 1, 2L, 4);
+            AssertTile(board, 5, 1, 2L, 4);
         }
 
         [Test]
@@ -80,13 +136,13 @@ namespace NumberDrop.Tests.EditMode
             GameRules verticalRules = new GameRules(
                 mergeMode: MergeMode.VerticalOnly);
             BoardState vertical = new BoardState();
-            vertical.PlaceTile(Tile(1, 4, 6, 2));
-            vertical.PlaceTile(Tile(2, 4, 7, 2));
+            vertical.PlaceTile(Tile(1, 4, 4, 2));
+            vertical.PlaceTile(Tile(2, 4, 5, 2));
             MergeWave verticalWave = Resolver(verticalRules).ResolveWave(vertical, 1, new[] { 2L });
 
             BoardState horizontal = new BoardState();
-            horizontal.PlaceTile(Tile(1, 4, 7, 1));
-            horizontal.PlaceTile(Tile(2, 4, 7, 2));
+            horizontal.PlaceTile(Tile(1, 4, 5, 1));
+            horizontal.PlaceTile(Tile(2, 4, 5, 2));
             MergeWave horizontalWave = Resolver(verticalRules).ResolveWave(horizontal, 1, new[] { 2L });
 
             Assert.That(verticalWave, Is.Not.Null);
@@ -99,8 +155,8 @@ namespace NumberDrop.Tests.EditMode
         public void Merge_DiagonalTiles_DoNotConnect()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 8, 6, 1));
-            board.PlaceTile(Tile(2, 8, 7, 2));
+            board.PlaceTile(Tile(1, 8, 4, 1));
+            board.PlaceTile(Tile(2, 8, 5, 2));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new[] { 2L });
 
@@ -112,39 +168,39 @@ namespace NumberDrop.Tests.EditMode
         public void Merge_ComponentOfThree_ConsumesWholeComponent()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 7, 0));
-            board.PlaceTile(Tile(2, 2, 7, 1));
-            board.PlaceTile(Tile(3, 2, 7, 2));
+            board.PlaceTile(Tile(1, 2, 5, 0));
+            board.PlaceTile(Tile(2, 2, 5, 1));
+            board.PlaceTile(Tile(3, 2, 5, 2));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new[] { 2L });
 
             Assert.That(wave.GetMerges()[0].ComponentSize, Is.EqualTo(3));
             Assert.That(board.Count, Is.EqualTo(1));
-            AssertTile(board, 7, 1, 2L, 8);
+            AssertTile(board, 5, 1, 2L, 8);
         }
 
         [Test]
         public void Merge_LShape_UsesOrthogonalConnectivity()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 6, 0));
-            board.PlaceTile(Tile(2, 2, 7, 0));
-            board.PlaceTile(Tile(3, 2, 7, 1));
+            board.PlaceTile(Tile(1, 2, 4, 0));
+            board.PlaceTile(Tile(2, 2, 5, 0));
+            board.PlaceTile(Tile(3, 2, 5, 1));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new[] { 3L });
 
             Assert.That(wave.GetMerges()[0].ComponentSize, Is.EqualTo(3));
-            AssertTile(board, 7, 1, 3L, 8);
+            AssertTile(board, 5, 1, 3L, 8);
         }
 
         [Test]
         public void Merge_IndependentComponents_ResolveInSameWave()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 7, 0));
-            board.PlaceTile(Tile(2, 2, 7, 1));
-            board.PlaceTile(Tile(3, 4, 7, 3));
-            board.PlaceTile(Tile(4, 4, 7, 4));
+            board.PlaceTile(Tile(1, 2, 5, 0));
+            board.PlaceTile(Tile(2, 2, 5, 1));
+            board.PlaceTile(Tile(3, 4, 5, 3));
+            board.PlaceTile(Tile(4, 4, 5, 4));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new long[0]);
 
@@ -157,27 +213,27 @@ namespace NumberDrop.Tests.EditMode
         public void Merge_AppliesGravityAfterWholeWave()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 4, 2, 0));
-            board.PlaceTile(Tile(2, 2, 4, 0));
-            board.PlaceTile(Tile(3, 2, 5, 0));
+            board.PlaceTile(Tile(1, 4, 1, 0));
+            board.PlaceTile(Tile(2, 2, 2, 0));
+            board.PlaceTile(Tile(3, 2, 3, 0));
 
             MergeWave wave = Resolver().ResolveWave(board, 1, new long[0]);
             TileMovement[] movements = wave.GetGravityMovements();
 
             Assert.That(movements.Length, Is.EqualTo(2));
             Assert.That(movements[0].TileId, Is.EqualTo(3L));
-            Assert.That(movements[0].To, Is.EqualTo(new BoardPosition(7, 0)));
+            Assert.That(movements[0].To, Is.EqualTo(new BoardPosition(5, 0)));
             Assert.That(movements[1].TileId, Is.EqualTo(1L));
-            Assert.That(movements[1].To, Is.EqualTo(new BoardPosition(6, 0)));
+            Assert.That(movements[1].To, Is.EqualTo(new BoardPosition(4, 0)));
         }
 
         [Test]
         public void Drop_Cascade_ResolvesMultipleWaves()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 16, 7, 0));
-            board.PlaceTile(Tile(2, 8, 6, 1));
-            board.PlaceTile(Tile(3, 16, 7, 2));
+            board.PlaceTile(Tile(1, 16, 5, 0));
+            board.PlaceTile(Tile(2, 8, 4, 1));
+            board.PlaceTile(Tile(3, 16, 5, 2));
             GameSession session = CustomSession(board, 8, 2, 4L);
 
             TurnResult result = session.Drop(1);
@@ -192,10 +248,10 @@ namespace NumberDrop.Tests.EditMode
         public void Merge_ResultOrder_PrefersPreviousSurvivorsThenRowMajor()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 2, 7, 0));
-            board.PlaceTile(Tile(2, 2, 7, 1));
-            board.PlaceTile(Tile(3, 4, 7, 3));
-            board.PlaceTile(Tile(4, 4, 7, 4));
+            board.PlaceTile(Tile(1, 2, 5, 0));
+            board.PlaceTile(Tile(2, 2, 5, 1));
+            board.PlaceTile(Tile(3, 4, 5, 3));
+            board.PlaceTile(Tile(4, 4, 5, 4));
 
             MergeWave wave = Resolver().ResolveWave(board, 2, new[] { 4L });
             TileMerge[] merges = wave.GetMerges();
@@ -223,9 +279,9 @@ namespace NumberDrop.Tests.EditMode
         {
             BoardState board = new BoardState();
             long id = 1L;
-            for (int row = 0; row < 8; row++)
+            for (int row = 0; row < board.Rows; row++)
             {
-                for (int column = 0; column < 5; column++)
+                for (int column = 0; column < board.Columns; column++)
                 {
                     if (row == 0 && column == 0)
                     {
@@ -247,13 +303,68 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void GameOver_FullBoardWithMatchingTopRowTile_IsNotGameOverAndAllowsOverflowMerge()
+        {
+            BoardState board = new BoardState();
+            long id = 1L;
+            for (int row = 0; row < board.Rows; row++)
+            {
+                for (int column = 0; column < board.Columns; column++)
+                {
+                    if (row == 0 && column == 0) continue;
+                    int value = (row + column) % 2 == 0 ? 2 : 4;
+                    board.PlaceTile(Tile(id++, value, row, column));
+                }
+            }
+
+            // Drop 16 into (0,0) -> board fills completely without merging, and next tile is 4 which matches (0,1).
+            GameSession session = CustomSession(board, 16, 4, id);
+            TurnResult fillResult = session.Drop(0);
+
+            Assert.That(fillResult.Accepted, Is.True);
+            Assert.That(session.Board.IsFull, Is.True);
+            Assert.That(fillResult.GameOver, Is.False);
+            Assert.That(session.IsGameOver, Is.False);
+
+            TurnResult overflowResult = session.Drop(1);
+            Assert.That(overflowResult.Accepted, Is.True);
+            Assert.That(overflowResult.WaveCount, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void GameOver_FullBoardWithoutMatchingTopRowTile_TriggersGameOver()
+        {
+            BoardState board = new BoardState();
+            long id = 1L;
+            for (int row = 0; row < board.Rows; row++)
+            {
+                for (int column = 0; column < board.Columns; column++)
+                {
+                    if (row == 0 && column == 0) continue;
+                    int value = (row + column) % 2 == 0 ? 2 : 4;
+                    board.PlaceTile(Tile(id++, value, row, column));
+                }
+            }
+
+            // Drop 16 into (0,0) -> board fills completely, next tile is 32 which matches no top-row tile (16,4,2,4,2).
+            GameSession session = CustomSession(board, 16, 32, id);
+            TurnResult fillResult = session.Drop(0);
+
+            Assert.That(fillResult.Accepted, Is.True);
+            Assert.That(session.Board.IsFull, Is.True);
+            Assert.That(fillResult.GameOver, Is.True);
+            Assert.That(session.IsGameOver, Is.True);
+            Assert.That(session.Drop(0).Rejection, Is.EqualTo(DropRejection.GameOver));
+        }
+
+        [Test]
         public void TileValue_MergesBeyondMachineIntegerLimits()
         {
             BigInteger source = BigInteger.One << 200;
             BoardState board = new BoardState();
-            board.PlaceTile(new TileState(1, new TileValue(source), new BoardPosition(7, 0)));
-            board.PlaceTile(new TileState(2, new TileValue(source), new BoardPosition(7, 1)));
-            board.PlaceTile(new TileState(3, new TileValue(source), new BoardPosition(7, 2)));
+            board.PlaceTile(new TileState(1, new TileValue(source), new BoardPosition(5, 0)));
+            board.PlaceTile(new TileState(2, new TileValue(source), new BoardPosition(5, 1)));
+            board.PlaceTile(new TileState(3, new TileValue(source), new BoardPosition(5, 2)));
 
             Resolver().ResolveWave(board, 1, new[] { 2L });
 
@@ -324,38 +435,45 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(session.NextTileId, Is.EqualTo(idBefore));
             Assert.That(session.RandomState, Is.EqualTo(randomBefore));
             Assert.That(session.UndoCount, Is.Zero);
+            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.CanUndo, Is.False);
         }
 
         [Test]
-        public void Undo_TenValidTurns_ReturnsExactlyToInitialState()
+        public void Undo_SingleUseLimit_BlocksSecondUndoEvenAfterSubsequentDrops()
         {
             GameSession session = NewSession(910UL);
-            string initialBoard = Signature(session.Board);
-            BigInteger initialScore = session.Score;
-            TileValue initialCurrent = session.Current;
-            TileValue initialNext = session.Next;
-            GeneratorState initialRandom = session.RandomState;
-            long initialNextId = session.NextTileId;
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(session.CanUndo, Is.False);
 
-            for (int turn = 0; turn < 10; turn++)
-                Assert.That(session.Drop(turn % session.Board.Columns).Accepted, Is.True);
+            Assert.That(session.Drop(0).Accepted, Is.True);
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            GameSession beforeThirdDrop = new LoadGameCommand(
+                new MutableWeekProvider(Week)).Execute(
+                    new SaveGameCommand().Execute(session));
+            Assert.That(session.Drop(2).Accepted, Is.True);
 
-            Assert.That(session.UndoCount, Is.EqualTo(10));
-            for (int turn = 0; turn < 10; turn++)
-                Assert.That(session.Undo(), Is.True);
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(session.UndoCount, Is.EqualTo(1));
+            Assert.That(session.CanUndo, Is.True);
 
+            Assert.That(session.Undo(), Is.True);
+            AssertPlayableStateEqual(beforeThirdDrop, session);
+            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.UndoCount, Is.Zero);
             Assert.That(session.CanUndo, Is.False);
             Assert.That(session.Undo(), Is.False);
-            Assert.That(Signature(session.Board), Is.EqualTo(initialBoard));
-            Assert.That(session.Score, Is.EqualTo(initialScore));
-            Assert.That(session.Current, Is.EqualTo(initialCurrent));
-            Assert.That(session.Next, Is.EqualTo(initialNext));
-            Assert.That(session.RandomState, Is.EqualTo(initialRandom));
-            Assert.That(session.NextTileId, Is.EqualTo(initialNextId));
+
+            // Subsequent drops in the same match do NOT replenish the 1 Undo limit.
+            Assert.That(session.Drop(3).Accepted, Is.True);
+            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.UndoCount, Is.Zero);
+            Assert.That(session.CanUndo, Is.False);
+            Assert.That(session.Undo(), Is.False);
         }
 
         [Test]
-        public void Undo_MoreThanCapacity_KeepsOnlyTenMostRecentTurns()
+        public void Undo_MoreThanCapacity_KeepsOnlyMostRecentTurn()
         {
             GameSession session = NewSession(914UL);
             GameSession oldestRetained = null;
@@ -384,7 +502,7 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void Load_LegacyOversizedUndoHistory_RetainsNewestTenEntries()
+        public void Load_LegacyOversizedUndoHistory_RetainsNewestEntry()
         {
             MutableWeekProvider week = new MutableWeekProvider(Week);
             GameSession source = GameSession.CreateNew(
@@ -412,6 +530,7 @@ namespace NumberDrop.Tests.EditMode
 
             SerializableGameState legacySave =
                 new SaveGameCommand().Execute(source);
+            legacySave.UndoUsesRemaining = 1;
             legacySave.UndoHistory = legacyHistory;
             GameSession loaded = new LoadGameCommand(week).Execute(legacySave);
 
@@ -450,21 +569,22 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void Undo_NewDropAfterUndo_PreservesEarlierHistoryWithoutRedoBranch()
+        public void Undo_ExhaustedPerGameLimit_IsRestoredOnRestart()
         {
             GameSession session = NewSession(912UL);
             Assert.That(session.Drop(0).Accepted, Is.True);
+            Assert.That(session.Undo(), Is.True);
+            Assert.That(session.UndoUsesRemaining, Is.Zero);
             Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(session.CanUndo, Is.False);
+
+            session.Restart();
+
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame));
+            Assert.That(session.CanUndo, Is.False);
             Assert.That(session.Drop(2).Accepted, Is.True);
-            Assert.That(session.UndoCount, Is.EqualTo(3));
-
+            Assert.That(session.CanUndo, Is.True);
             Assert.That(session.Undo(), Is.True);
-            Assert.That(session.UndoCount, Is.EqualTo(2));
-            Assert.That(session.Drop(4).Accepted, Is.True);
-
-            Assert.That(session.UndoCount, Is.EqualTo(3));
-            Assert.That(session.Undo(), Is.True);
-            Assert.That(session.UndoCount, Is.EqualTo(2));
         }
 
         [Test]
@@ -475,11 +595,12 @@ namespace NumberDrop.Tests.EditMode
                 new GameRules(), 913UL, GameSession.DefaultStream, week);
             Assert.That(source.Drop(0).Accepted, Is.True);
             SerializableGameState state = new SaveGameCommand().Execute(source);
-            SerializableTileState[] fullBoard = new SerializableTileState[40];
+            int totalCells = GameRules.DefaultRows * GameRules.DefaultColumns;
+            SerializableTileState[] fullBoard = new SerializableTileState[totalCells];
             int index = 0;
-            for (int row = 0; row < 8; row++)
+            for (int row = 0; row < GameRules.DefaultRows; row++)
             {
-                for (int column = 0; column < 5; column++)
+                for (int column = 0; column < GameRules.DefaultColumns; column++)
                 {
                     fullBoard[index] = new SerializableTileState
                     {
@@ -494,7 +615,8 @@ namespace NumberDrop.Tests.EditMode
             }
 
             state.Playable.Tiles = fullBoard;
-            state.Playable.NextTileId = 41L;
+            state.Playable.CurrentValue = "8";
+            state.Playable.NextTileId = totalCells + 1L;
             state.Playable.GameOver = true;
             GameSession gameOver = new LoadGameCommand(week).Execute(state);
 
@@ -503,15 +625,16 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(gameOver.Undo(), Is.True);
             Assert.That(gameOver.IsGameOver, Is.False);
             Assert.That(gameOver.Board.Count, Is.Zero);
+            Assert.That(gameOver.UndoUsesRemaining, Is.Zero);
         }
 
         [Test]
         public void Undo_DoesNotReduceHistoricalRecords()
         {
             BoardState board = new BoardState();
-            board.PlaceTile(Tile(1, 16, 7, 0));
-            board.PlaceTile(Tile(2, 8, 6, 1));
-            board.PlaceTile(Tile(3, 16, 7, 2));
+            board.PlaceTile(Tile(1, 16, 5, 0));
+            board.PlaceTile(Tile(2, 8, 4, 1));
+            board.PlaceTile(Tile(3, 16, 5, 2));
             GameSession session = CustomSession(board, 8, 2, 4L);
 
             session.Drop(1);
@@ -555,6 +678,7 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(session.Score, Is.EqualTo(BigInteger.Zero));
             Assert.That(session.NextTileId, Is.EqualTo(1L));
             Assert.That(session.UndoCount, Is.Zero);
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame));
             Assert.That(session.Records.GlobalScore, Is.EqualTo(global));
             Assert.That(session.Records.AcceptedTurns, Is.EqualTo(turns));
             Assert.That(session.Current, Is.EqualTo(expectedCurrent));
@@ -563,7 +687,7 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void SaveLoad_RestoresCompleteStateAndFullUndoHistorySafely()
+        public void SaveLoad_RestoresCompleteStateAndUndoLimitSafely()
         {
             MutableWeekProvider week = new MutableWeekProvider(Week);
             GameSession original = GameSession.CreateNew(
@@ -580,12 +704,12 @@ namespace NumberDrop.Tests.EditMode
 
             AssertSessionsEqual(original, loaded);
             Assert.That(loaded.CanUndo, Is.True);
-            Assert.That(loaded.UndoCount, Is.EqualTo(3));
-            while (loaded.CanUndo)
-            {
-                Assert.That(loaded.Undo(), Is.True);
-                Assert.That(original.Undo(), Is.True);
-            }
+            Assert.That(loaded.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(loaded.UndoCount, Is.EqualTo(1));
+            Assert.That(loaded.Undo(), Is.True);
+            Assert.That(original.Undo(), Is.True);
+            Assert.That(loaded.CanUndo, Is.False);
+            Assert.That(loaded.UndoUsesRemaining, Is.Zero);
             AssertSessionsEqual(original, loaded);
 
             SerializableGameState savedAgain = new SaveGameCommand().Execute(loaded);
@@ -594,6 +718,9 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(nextWeek.Records.WeekId, Is.EqualTo("2026-W31"));
             Assert.That(nextWeek.Records.WeeklyScore, Is.EqualTo(BigInteger.Zero));
             Assert.That(nextWeek.Records.GlobalScore, Is.EqualTo(loaded.Records.GlobalScore));
+            Assert.That(nextWeek.UndoUsesRemaining, Is.Zero);
+            Assert.That(nextWeek.Drop(4).Accepted, Is.True);
+            Assert.That(nextWeek.CanUndo, Is.False);
         }
 
         [Test]
@@ -705,6 +832,7 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(actual.Next, Is.EqualTo(expected.Next));
             Assert.That(actual.NextTileId, Is.EqualTo(expected.NextTileId));
             Assert.That(actual.IsGameOver, Is.EqualTo(expected.IsGameOver));
+            Assert.That(actual.UndoUsesRemaining, Is.EqualTo(expected.UndoUsesRemaining));
             Assert.That(actual.UndoCount, Is.EqualTo(expected.UndoCount));
             Assert.That(actual.RandomState, Is.EqualTo(expected.RandomState));
             Assert.That(actual.Records.GlobalScore, Is.EqualTo(expected.Records.GlobalScore));

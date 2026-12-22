@@ -297,6 +297,16 @@ namespace NumberDrop.Presentation
 
         private void LayoutGrid()
         {
+            if (boardBorderImage != null && config != null)
+            {
+                RectTransform borderRect = boardBorderImage.rectTransform;
+                borderRect.anchorMin = borderRect.anchorMax = new Vector2(0.5f, 0.5f);
+                borderRect.sizeDelta = new Vector2(
+                    _layout.ContentSize.x + config.BoardMargins.x + config.BoardMargins.z,
+                    _layout.ContentSize.y + config.BoardMargins.y + config.BoardMargins.w);
+                borderRect.anchoredPosition = Vector2.zero;
+            }
+
             if (gridCells != null)
             {
                 int expected = _layout.Rows * _layout.Columns;
@@ -345,10 +355,10 @@ namespace NumberDrop.Presentation
             {
                 float height = Mathf.Max(20f, _layout.CellSize.y * 0.85f);
                 dangerGlow.anchorMin = dangerGlow.anchorMax = new Vector2(0.5f, 0.5f);
-                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x + 4f, height);
+                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x + 2f, height);
                 dangerGlow.anchoredPosition = new Vector2(
                     0f,
-                    _layout.ContentSize.y * 0.5f + 2f - height * 0.5f);
+                    _layout.ContentSize.y * 0.5f + 1f - height * 0.5f);
             }
         }
 

@@ -157,6 +157,16 @@ namespace NumberDrop.Domain
 
             return stabilizedBoard.IsFull;
         }
+
+        public bool IsGameOver(BoardState stabilizedBoard, TileValue currentTile)
+        {
+            if (stabilizedBoard == null)
+            {
+                throw new ArgumentNullException(nameof(stabilizedBoard));
+            }
+
+            return stabilizedBoard.IsFull && !stabilizedBoard.HasAnyValidDrop(currentTile);
+        }
     }
 
     public sealed class MergeResolver

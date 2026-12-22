@@ -194,6 +194,7 @@ namespace NumberDrop.Infrastructure
                 MergeMode = legacy.GameState.MergeMode,
                 AllowChainMerges = legacy.GameState.AllowChainMerges,
                 Playable = legacy.GameState.Playable,
+                UndoUsesRemaining = legacy.GameState.UndoUsesRemaining,
                 UndoHistory = history,
                 Records = legacy.GameState.Records
             };

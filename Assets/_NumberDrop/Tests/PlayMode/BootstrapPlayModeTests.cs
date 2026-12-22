@@ -292,7 +292,7 @@ namespace NumberDrop.Tests.PlayMode
         {
             BoardView board = FindOne<BoardView>();
             DropPreviewView preview = FindOne<DropPreviewView>();
-            preview.Show(board.Layout, new NumberDrop.Domain.BoardPosition(7, 2), true,
+            preview.Show(board.Layout, new NumberDrop.Domain.BoardPosition(5, 2), true,
                 GameBootstrapper.Instance.Context.Sessions.Session.Current);
             Canvas.ForceUpdateCanvases();
             Assert.That(preview.IsSquare, Is.True);

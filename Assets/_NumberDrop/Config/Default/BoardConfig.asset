@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: BoardConfig
   m_EditorClassIdentifier: NumberDrop.Config::NumberDrop.Config.BoardConfig
   columns: 5
-  rows: 8
+  rows: 6
   mergeMode: 0
   tileVisualSize: {x: 72, y: 72}
   tileSpacing: {x: 4, y: 4}
-  boardMargins: {x: 8, y: 8, z: 8, w: 8}
+  boardMargins: {x: 6, y: 6, z: 6, w: 6}

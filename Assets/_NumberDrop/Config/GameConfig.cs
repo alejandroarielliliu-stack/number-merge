@@ -63,7 +63,7 @@ namespace NumberDrop.Config
 
             if (board != null && (board.Columns != GameRules.DefaultColumns || board.Rows != GameRules.DefaultRows))
             {
-                errors.Add("Board dimensions contradict GameRules (5 × 8).");
+                errors.Add("Board dimensions contradict GameRules (5 × 6).");
             }
 
             if (scoring != null &&

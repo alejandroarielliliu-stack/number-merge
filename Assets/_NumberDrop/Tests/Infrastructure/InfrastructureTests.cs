@@ -200,6 +200,83 @@ namespace NumberDrop.Tests.Infrastructure
             Assert.That(
                 restored.UndoCount,
                 Is.EqualTo(GameSession.MaximumUndoHistory));
+            Assert.That(restored.UndoUsesRemaining, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Repository_PersistsExhaustedUndoUseAcrossSaveLoad()
+        {
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(0).Accepted, Is.True);
+            Assert.That(session.Undo(), Is.True);
+            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(session.CanUndo, Is.False);
+
+            GameSaveRepository repository = CreateRepository();
+            Assert.That(repository.Save(session), Is.True);
+
+            GameSession restored = repository.TryLoad().Session;
+            Assert.That(restored.UndoUsesRemaining, Is.Zero);
+            Assert.That(restored.UndoCount, Is.Zero);
+            Assert.That(restored.CanUndo, Is.False);
+            Assert.That(restored.Drop(2).Accepted, Is.True);
+            Assert.That(restored.CanUndo, Is.False);
+        }
+
+        [Test]
+        public void Validator_RejectsUndoHistoryWhenNoUndoUsesRemain()
+        {
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            SerializableGameState state = Capture(session);
+            state.UndoUsesRemaining = 0;
+            SaveFileEnvelope invalid = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            SaveFileEnvelope ignored;
+            string normalized;
+            string error;
+
+            Assert.That(CreateValidator().TryValidate(
+                _serializer.Serialize(invalid), out ignored, out normalized, out error), Is.False);
+            StringAssert.Contains("Undo history", error);
+        }
+
+        [Test]
+        public void Repository_RoundTripsFullBoardWithOverflowMoveAvailable()
+        {
+            GameSession session = CreateSession();
+            SerializableGameState state = Capture(session);
+            int totalCells = GameRules.DefaultRows * GameRules.DefaultColumns;
+            SerializableTileState[] fullBoard = new SerializableTileState[totalCells];
+            int index = 0;
+            for (int row = 0; row < GameRules.DefaultRows; row++)
+            {
+                for (int column = 0; column < GameRules.DefaultColumns; column++)
+                {
+                    fullBoard[index] = new SerializableTileState
+                    {
+                        Id = index + 1,
+                        Value = ((row + column) % 2 == 0 ? 2 : 4).ToString(CultureInfo.InvariantCulture),
+                        Row = row,
+                        Column = column
+                    };
+                    index++;
+                }
+            }
+            state.Playable.Tiles = fullBoard;
+            state.Playable.NextTileId = totalCells + 1L;
+            state.Playable.CurrentValue = "2";
+            state.Playable.GameOver = false;
+
+            GameSession playableFull = new LoadGameCommand(_week).Execute(state);
+            GameSaveRepository repository = CreateRepository();
+            Assert.That(repository.Save(playableFull), Is.True);
+
+            GameLoadResult loaded = repository.TryLoad();
+            Assert.That(loaded.Success, Is.True);
+            Assert.That(loaded.Session.Board.IsFull, Is.True);
+            Assert.That(loaded.Session.IsGameOver, Is.False);
+            Assert.That(loaded.Session.Drop(0).Accepted, Is.True);
         }
 
         [Test]
@@ -318,7 +395,7 @@ namespace NumberDrop.Tests.Infrastructure
             try
             {
                 config.ApplyDefaults();
-                config.SetDimensions(4, 8);
+                config.SetDimensions(4, 6);
                 string[] errors;
                 Assert.That(config.TryValidate(out errors), Is.False);
                 Assert.That(errors.Any(value => value.Contains("5")), Is.True);

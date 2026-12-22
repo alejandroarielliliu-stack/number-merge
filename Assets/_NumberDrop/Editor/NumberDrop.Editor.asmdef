@@ -4,17 +4,16 @@
   "references": [
     "NumberDrop.Domain",
     "NumberDrop.Application",
-    "NumberDrop.AI",
-    "NumberDrop.AI.Showcase",
     "NumberDrop.Config",
     "NumberDrop.Infrastructure",
     "NumberDrop.Presentation",
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "Unity.InputSystem",
-    "Unity.InferenceEngine",
     "Unity.RenderPipelines.Universal.Runtime",
-    "Unity.RenderPipelines.Universal.2D.Runtime"
+    "Unity.RenderPipelines.Universal.2D.Runtime",
+    "UnityEditor.TestRunner",
+    "UnityEngine.TestRunner"
   ],
   "includePlatforms": [
     "Editor"

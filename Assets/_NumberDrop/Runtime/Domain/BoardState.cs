@@ -96,6 +96,63 @@ namespace NumberDrop.Domain
             return false;
         }
 
+        public bool CanOverflowMerge(int column, TileValue incomingValue)
+        {
+            if (column < 0 || column >= Columns)
+            {
+                return false;
+            }
+
+            BoardPosition ignored;
+            if (TryGetLandingPosition(column, out ignored))
+            {
+                return false;
+            }
+
+            TileState topTile;
+            return TryGetTile(new BoardPosition(0, column), out topTile) &&
+                   topTile.Value == incomingValue;
+        }
+
+        public bool TryGetDropTarget(
+            int column,
+            TileValue incomingValue,
+            out BoardPosition target,
+            out bool isOverflowMerge)
+        {
+            if (TryGetLandingPosition(column, out target))
+            {
+                isOverflowMerge = false;
+                return true;
+            }
+
+            if (CanOverflowMerge(column, incomingValue))
+            {
+                target = new BoardPosition(0, column);
+                isOverflowMerge = true;
+                return true;
+            }
+
+            target = default(BoardPosition);
+            isOverflowMerge = false;
+            return false;
+        }
+
+        public bool HasAnyValidDrop(TileValue incomingValue)
+        {
+            for (int column = 0; column < Columns; column++)
+            {
+                BoardPosition ignored;
+                bool isOverflow;
+                if (TryGetDropTarget(column, incomingValue, out ignored, out isOverflow))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void PlaceTile(TileState tile)
         {
             if (!IsInside(tile.Position))

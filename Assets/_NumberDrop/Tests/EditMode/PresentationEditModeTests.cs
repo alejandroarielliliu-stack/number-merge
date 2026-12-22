@@ -73,11 +73,11 @@ namespace NumberDrop.Tests.EditMode
         [Test] public void Formatter_Negative_PreservesSign() { Assert.AreEqual("-2M", TileValueFormatter.Format(-2000000)); }
 
         [Test]
-        public void Layout_HasFiveByEightGeometry()
+        public void Layout_HasFiveBySixGeometry()
         {
             BoardLayout layout = CreateLayout();
             Assert.AreEqual(5, layout.Columns);
-            Assert.AreEqual(8, layout.Rows);
+            Assert.AreEqual(6, layout.Rows);
             Assert.Greater(layout.CellSize.x, 0f);
             Assert.Greater(layout.CellSize.y, 0f);
         }
@@ -87,7 +87,7 @@ namespace NumberDrop.Tests.EditMode
         {
             BoardLayout layout = CreateLayout();
             Vector2 first = layout.GetLocalPosition(new BoardPosition(0, 0));
-            Vector2 last = layout.GetLocalPosition(new BoardPosition(7, 4));
+            Vector2 last = layout.GetLocalPosition(new BoardPosition(5, 4));
             Assert.Less(first.x, last.x);
             Assert.Greater(first.y, last.y);
         }
@@ -139,7 +139,7 @@ namespace NumberDrop.Tests.EditMode
         [Test]
         public void TurnSequence_WaveWithGravity_PreservesOrder()
         {
-            TileMovement movement = new TileMovement(1, 2, new BoardPosition(0, 0), new BoardPosition(7, 0));
+            TileMovement movement = new TileMovement(1, 2, new BoardPosition(0, 0), new BoardPosition(5, 0));
             MergeWave wave = new MergeWave(1, new TileMerge[0], new[] { movement }, new long[0], BigInteger.Zero);
             TurnAnimationSequence sequence = new TurnAnimationSequence(CreateResult(new[] { wave }));
             Assert.AreEqual(TurnAnimationStepType.Merge, sequence[2].Type);
@@ -359,8 +359,8 @@ namespace NumberDrop.Tests.EditMode
         public void V2_LayoutRemainsSquareAtPortraitWidths(float width, float height)
         {
             BoardLayout layout = new BoardLayout();
-            layout.Calculate(new Vector2(width * 0.92f, height), 8, 5,
-                new Vector4(8f, 8f, 8f, 8f), new Vector2(4f, 4f), 1f);
+            layout.Calculate(new Vector2(width * 0.92f, height), 6, 5,
+                new Vector4(6f, 6f, 6f, 6f), new Vector2(4f, 4f), 1f);
             Assert.AreEqual(layout.CellSize.x, layout.CellSize.y, 0.001f);
         }
 
@@ -376,15 +376,15 @@ namespace NumberDrop.Tests.EditMode
         private static BoardLayout CreateLayout()
         {
             BoardLayout layout = new BoardLayout();
-            layout.Calculate(new Vector2(400f, 540f), 8, 5, new Vector4(7f, 7f, 7f, 7f), new Vector2(5f, 5f), 69f / 48.5f);
+            layout.Calculate(new Vector2(400f, 480f), 6, 5, new Vector4(6f, 6f, 6f, 6f), new Vector2(4f, 4f), 1f);
             return layout;
         }
 
         private static TurnResult CreateResult(MergeWave[] waves)
         {
-            BoardSnapshot before = new BoardSnapshot(8, 5, new TileState[0]);
-            TileState tile = new TileState(1, 2, new BoardPosition(7, 2));
-            BoardSnapshot after = new BoardSnapshot(8, 5, new[] { tile });
+            BoardSnapshot before = new BoardSnapshot(6, 5, new TileState[0]);
+            TileState tile = new TileState(1, 2, new BoardPosition(5, 2));
+            BoardSnapshot after = new BoardSnapshot(6, 5, new[] { tile });
             return TurnResult.Accept(before, after, new TileSpawn(1, 2, tile.Position), waves,
                 BigInteger.Zero, false, 4, 8);
         }

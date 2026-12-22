@@ -90,9 +90,9 @@ namespace NumberDrop.Presentation
 
                 if (undoLabel != null)
                 {
-                    undoLabel.text = session.UndoCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    undoLabel.text = session.UndoUsesRemaining.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     if (undoLabel.transform.parent != null)
-                        undoLabel.transform.parent.gameObject.SetActive(session.UndoCount > 0);
+                        undoLabel.transform.parent.gameObject.SetActive(session.UndoUsesRemaining > 0);
                 }
                 if (undoButton != null)
                 {

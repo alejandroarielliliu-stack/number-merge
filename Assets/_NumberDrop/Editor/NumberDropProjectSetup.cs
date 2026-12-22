@@ -188,6 +188,7 @@ namespace NumberDrop.Editor
             VisualTheme visual = GetOrCreate<VisualTheme>(ConfigFolder + "/VisualTheme.asset", value => value.ApplyDefaults(), report);
             AudioConfig audio = GetOrCreate<AudioConfig>(ConfigFolder + "/AudioConfig.asset", value => value.ApplyDefaults(), report);
             MobileConfig mobile = GetOrCreate<MobileConfig>(ConfigFolder + "/MobileConfig.asset", value => value.ApplyDefaults(), report);
+            board.SetDimensions(GameRules.DefaultColumns, GameRules.DefaultRows);
             board.ApplyVisualDefaults();
             animation.ApplyDefaults();
             visual.ApplyDefaults();
@@ -895,15 +896,15 @@ namespace NumberDrop.Editor
             GameObject gameRoot = EnsureChild(safeArea, "GameRoot", true, report);
             StretchToParent(gameRoot.GetComponent<RectTransform>());
             GameObject headerRoot = EnsureChild(gameRoot, "HeaderRoot", true, report);
-            SetAnchors(headerRoot, new Vector2(0.04f, 0.785f), new Vector2(0.96f, 0.965f), Vector2.zero, Vector2.zero);
+            SetAnchors(headerRoot, new Vector2(0.04f, 0.742f), new Vector2(0.96f, 0.948f), Vector2.zero, Vector2.zero);
             GameObject nextRoot = EnsureChild(gameRoot, "NextTileRoot", true, report);
-            SetAnchors(nextRoot, new Vector2(0.775f, 0.790f), new Vector2(0.925f, 0.880f), Vector2.zero, Vector2.zero);
+            SetAnchors(nextRoot, new Vector2(0.785f, 0.742f), new Vector2(0.935f, 0.822f), Vector2.zero, Vector2.zero);
             GameObject stagingRoot = EnsureChild(gameRoot, "DropStagingArea", true, report);
-            SetAnchors(stagingRoot, new Vector2(0.055f, 0.652f), new Vector2(0.945f, 0.732f), Vector2.zero, Vector2.zero);
+            SetAnchors(stagingRoot, new Vector2(0.055f, 0.640f), new Vector2(0.945f, 0.736f), Vector2.zero, Vector2.zero);
             GameObject boardRoot = EnsureChild(gameRoot, "BoardRoot", true, report);
-            SetAnchors(boardRoot, new Vector2(0.055f, 0.030f), new Vector2(0.945f, 0.650f), Vector2.zero, Vector2.zero);
+            SetAnchors(boardRoot, new Vector2(0.055f, 0.148f), new Vector2(0.945f, 0.638f), Vector2.zero, Vector2.zero);
             GameObject controlsRoot = EnsureChild(gameRoot, "ControlsRoot", true, report);
-            SetAnchors(controlsRoot, new Vector2(0.18f, 0.008f), new Vector2(0.82f, 0.050f), Vector2.zero, Vector2.zero);
+            SetAnchors(controlsRoot, new Vector2(0.14f, 0.055f), new Vector2(0.86f, 0.115f), Vector2.zero, Vector2.zero);
             GameObject overlayRoot = EnsureChild(safeArea, "OverlayRoot", true, report);
             StretchToParent(overlayRoot.GetComponent<RectTransform>());
             overlayRoot.transform.SetAsLastSibling();
@@ -1004,7 +1005,7 @@ namespace NumberDrop.Editor
             }
 
             GameObject scorePanel = EnsureChild(root, "ScorePanel", true, null);
-            SetAnchors(scorePanel, new Vector2(0.195f, 0.56f), new Vector2(0.485f, 0.94f), Vector2.zero, Vector2.zero);
+            SetAnchors(scorePanel, new Vector2(0.195f, 0.57f), new Vector2(0.485f, 0.93f), Vector2.zero, Vector2.zero);
             Image scoreSurface = EnsureSingleComponent<Image>(scorePanel, null);
             scoreSurface.sprite = rounded;
             scoreSurface.type = Image.Type.Sliced;
@@ -1032,7 +1033,7 @@ namespace NumberDrop.Editor
                 Vector2.zero, Vector2.one, Color.clear);
 
             GameObject weeklyPanel = EnsureChild(root, "WeeklyScorePanel", true, null);
-            SetAnchors(weeklyPanel, new Vector2(0.515f, 0.56f), new Vector2(0.805f, 0.94f), Vector2.zero, Vector2.zero);
+            SetAnchors(weeklyPanel, new Vector2(0.515f, 0.57f), new Vector2(0.805f, 0.93f), Vector2.zero, Vector2.zero);
             Image weeklySurface = EnsureSingleComponent<Image>(weeklyPanel, null);
             weeklySurface.sprite = rounded;
             weeklySurface.type = Image.Type.Sliced;
@@ -1081,7 +1082,7 @@ namespace NumberDrop.Editor
             RemoveDirectChild(root, "DropTitle", null);
             GameObject tile = EnsureChild(root, "CurrentTile", true, null);
             SetAnchors(tile, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(52f, 52f);
+            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(50f, 50f);
             Image image = EnsureSingleComponent<Image>(tile, null);
             image.sprite = tileSprite; image.type = Image.Type.Sliced; image.raycastTarget = false;
             Outline oldOutline = tile.GetComponent<Outline>();
@@ -1423,7 +1424,7 @@ namespace NumberDrop.Editor
             GameObject header = root.transform.parent.Find("HeaderRoot").gameObject;
             undo = CreateIconButton(header, "UndoButton", "", circle, theme,
                 new Color(1f, 0.741f, 0.161f, 1f), Color.white,
-                new Vector2(0.030f, 0.105f), new Vector2(0.160f, 0.435f), 28f);
+                new Vector2(0.030f, 0.060f), new Vector2(0.162f, 0.330f), 28f);
             ColorBlock undoColors = undo.colors;
             undoColors.disabledColor = Color.white;
             undo.colors = undoColors;
@@ -1431,12 +1432,12 @@ namespace NumberDrop.Editor
 
             restart = CreateIconButton(header, "RestartButton", "", circle, theme,
                 new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
-                new Vector2(0.840f, 0.575f), new Vector2(0.990f, 0.925f), 28f);
+                new Vector2(0.845f, 0.600f), new Vector2(0.990f, 0.890f), 28f);
             ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.58f);
 
             pause = CreateIconButton(header, "PauseButton", "", circle, theme,
                 new Color(0.067f, 0.071f, 0.090f, 0.99f), theme.PrimaryText,
-                new Vector2(0.010f, 0.575f), new Vector2(0.160f, 0.925f), 28f);
+                new Vector2(0.010f, 0.600f), new Vector2(0.155f, 0.890f), 28f);
             ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.52f);
 
             GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);

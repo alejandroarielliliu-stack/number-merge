@@ -4,12 +4,9 @@
   "references": [
     "NumberDrop.Domain",
     "NumberDrop.Application",
-    "NumberDrop.AI",
-    "NumberDrop.AI.Showcase",
     "NumberDrop.Config",
     "NumberDrop.Infrastructure",
-    "NumberDrop.Presentation",
-    "Unity.InferenceEngine"
+    "NumberDrop.Presentation"
   ],
   "includePlatforms": [
     "Editor"

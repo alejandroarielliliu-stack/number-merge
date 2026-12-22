@@ -62,7 +62,7 @@ namespace NumberDrop.Editor
                 PopulateSampleBoard(board);
                 CaptureState(canvas, camera, board, "Populated");
 
-                preview.Show(board.Layout, new BoardPosition(6, 2), true, new TileValue(16));
+                preview.Show(board.Layout, new BoardPosition(4, 2), true, new TileValue(16));
                 CaptureState(canvas, camera, board, "ActiveSelection");
                 preview.Hide();
 
@@ -154,8 +154,17 @@ namespace NumberDrop.Editor
                     OutputFolder + "/720x1600_ReferenceComparison.png",
                     delegate
                     {
-                        preview.Show(board.Layout, new BoardPosition(6, 2), true, new TileValue(4));
+                        preview.Show(board.Layout, new BoardPosition(4, 2), true, new TileValue(4));
                     });
+
+                PopulateDangerBoard(board);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600),
+                    OutputFolder + "/720x1600_DangerFullColumn.png",
+                    delegate
+                    {
+                        preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(16));
+                    });
+                preview.Hide();
             }
             finally
             {
@@ -206,14 +215,15 @@ namespace NumberDrop.Editor
         {
             BoardState sample = new BoardState();
             long id = 1;
-            for (int column = 0; column < 5; column++)
+            int bottomRow = sample.Rows - 1;
+            for (int column = 0; column < sample.Columns; column++)
             {
-                int height = column + 1;
+                int height = Math.Min(sample.Rows - 1, column + 1);
                 for (int offset = 0; offset < height; offset++)
                 {
                     int exponent = (column * 3 + offset) % 14 + 1;
                     sample.PlaceTile(new TileState(id++, new TileValue(System.Numerics.BigInteger.One << exponent),
-                        new BoardPosition(7 - offset, column)));
+                        new BoardPosition(bottomRow - offset, column)));
                 }
             }
             board.Synchronize(sample);
@@ -222,24 +232,45 @@ namespace NumberDrop.Editor
         private static void PopulateReferenceBoard(BoardView board)
         {
             BoardState sample = new BoardState();
-            sample.PlaceTile(new TileState(200, new TileValue(16), new BoardPosition(7, 1)));
-            sample.PlaceTile(new TileState(201, new TileValue(32), new BoardPosition(7, 2)));
-            sample.PlaceTile(new TileState(202, new TileValue(8), new BoardPosition(7, 3)));
-            sample.PlaceTile(new TileState(203, new TileValue(4), new BoardPosition(6, 3)));
-            sample.PlaceTile(new TileState(204, new TileValue(2), new BoardPosition(5, 3)));
-            sample.PlaceTile(new TileState(205, new TileValue(4), new BoardPosition(7, 4)));
+            int bottom = sample.Rows - 1;
+            sample.PlaceTile(new TileState(200, new TileValue(16), new BoardPosition(bottom, 1)));
+            sample.PlaceTile(new TileState(201, new TileValue(32), new BoardPosition(bottom, 2)));
+            sample.PlaceTile(new TileState(202, new TileValue(8), new BoardPosition(bottom, 3)));
+            sample.PlaceTile(new TileState(203, new TileValue(4), new BoardPosition(bottom - 1, 3)));
+            sample.PlaceTile(new TileState(204, new TileValue(2), new BoardPosition(bottom - 2, 3)));
+            sample.PlaceTile(new TileState(205, new TileValue(4), new BoardPosition(bottom, 4)));
             board.Synchronize(sample);
+        }
+
+        private static void PopulateDangerBoard(BoardView board)
+        {
+            BoardState sample = new BoardState();
+            long id = 300;
+            int[] col2Values = { 16, 8, 64, 32, 128, 256 };
+            for (int row = 0; row < sample.Rows; row++)
+                sample.PlaceTile(new TileState(id++, new TileValue(col2Values[row]), new BoardPosition(row, 2)));
+            sample.PlaceTile(new TileState(id++, new TileValue(4), new BoardPosition(5, 0)));
+            sample.PlaceTile(new TileState(id++, new TileValue(2), new BoardPosition(4, 0)));
+            sample.PlaceTile(new TileState(id++, new TileValue(32), new BoardPosition(5, 1)));
+            sample.PlaceTile(new TileState(id++, new TileValue(16), new BoardPosition(4, 1)));
+            sample.PlaceTile(new TileState(id++, new TileValue(8), new BoardPosition(3, 1)));
+            sample.PlaceTile(new TileState(id++, new TileValue(4), new BoardPosition(5, 3)));
+            sample.PlaceTile(new TileState(id++, new TileValue(16), new BoardPosition(4, 3)));
+            sample.PlaceTile(new TileState(id++, new TileValue(2), new BoardPosition(5, 4)));
+            board.Synchronize(sample);
+            board.SetDangerState(true, true);
         }
 
         private static void PopulateMergeBoard(BoardView board, bool cascade)
         {
             BoardState sample = new BoardState();
             long id = 100;
-            for (int column = 0; column < 5; column++)
+            int bottom = sample.Rows - 1;
+            for (int column = 0; column < sample.Columns; column++)
             {
-                sample.PlaceTile(new TileState(id++, new TileValue(8), new BoardPosition(7, column)));
+                sample.PlaceTile(new TileState(id++, new TileValue(8), new BoardPosition(bottom, column)));
                 if (cascade || column == 2)
-                    sample.PlaceTile(new TileState(id++, new TileValue(16), new BoardPosition(6, column)));
+                    sample.PlaceTile(new TileState(id++, new TileValue(16), new BoardPosition(bottom - 1, column)));
             }
             board.Synchronize(sample);
         }

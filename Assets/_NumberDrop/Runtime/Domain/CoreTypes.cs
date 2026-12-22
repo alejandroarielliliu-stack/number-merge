@@ -217,8 +217,9 @@ namespace NumberDrop.Domain
     [Serializable]
     public sealed class GameRules
     {
-        public const int DefaultRows = 8;
+        public const int DefaultRows = 6;
         public const int DefaultColumns = 5;
+        public const int MaximumUndoUses = 1;
 
         public GameRules(
             int rows = DefaultRows,

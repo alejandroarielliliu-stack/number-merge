@@ -9,7 +9,8 @@ namespace NumberDrop.Application
     public sealed class GameSession
     {
         public const ulong DefaultStream = 0x9E3779B97F4A7C15UL;
-        public const int MaximumUndoHistory = 10;
+        public const int MaximumUndoHistory = 1;
+        public const int DefaultUndoUsesPerGame = GameRules.MaximumUndoUses;
 
         private readonly IWeekProvider _weekProvider;
         private readonly TileGenerator _tileGenerator;
@@ -30,7 +31,8 @@ namespace NumberDrop.Application
             bool gameOver,
             PlayerRecords records,
             IWeekProvider weekProvider,
-            IEnumerable<PlayableSnapshot> undoHistory)
+            IEnumerable<PlayableSnapshot> undoHistory,
+            int undoUsesRemaining = DefaultUndoUsesPerGame)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
             Board = board ?? throw new ArgumentNullException(nameof(board));
@@ -46,7 +48,10 @@ namespace NumberDrop.Application
             Score = score;
             NextTileId = nextTileId;
             IsGameOver = gameOver;
-            _undoHistory = CreateBoundedUndoHistory(undoHistory);
+            UndoUsesRemaining = Math.Max(0, Math.Min(DefaultUndoUsesPerGame, undoUsesRemaining));
+            _undoHistory = UndoUsesRemaining > 0
+                ? CreateBoundedUndoHistory(undoHistory)
+                : new List<PlayableSnapshot>(MaximumUndoHistory);
         }
 
         public GameRules Rules { get; }
@@ -56,8 +61,9 @@ namespace NumberDrop.Application
         public BigInteger Score { get; private set; }
         public long NextTileId { get; private set; }
         public bool IsGameOver { get; private set; }
-        public int UndoCount { get { return _undoHistory.Count; } }
-        public bool CanUndo { get { return _undoHistory.Count > 0; } }
+        public int UndoUsesRemaining { get; private set; }
+        public int UndoCount { get { return UndoUsesRemaining > 0 ? _undoHistory.Count : 0; } }
+        public bool CanUndo { get { return UndoUsesRemaining > 0 && _undoHistory.Count > 0; } }
         public PlayerRecords Records { get; }
 
         public GeneratorState RandomState
@@ -127,7 +133,8 @@ namespace NumberDrop.Application
                 IsGameOver,
                 records,
                 _weekProvider,
-                Array.Empty<PlayableSnapshot>());
+                Array.Empty<PlayableSnapshot>(),
+                UndoUsesRemaining);
         }
 
         internal static GameSession CreateCustom(
@@ -173,18 +180,53 @@ namespace NumberDrop.Application
             BoardSnapshot before = Board.CreateSnapshot();
             RememberUndoSnapshot();
             BoardPosition landing;
-            Board.TryGetLandingPosition(column, out landing);
+            bool isOverflowMerge;
+            Board.TryGetDropTarget(column, Current, out landing, out isOverflowMerge);
             long droppedId = NextTileId++;
             TileState droppedTile = new TileState(droppedId, Current, landing);
-            Board.PlaceTile(droppedTile);
 
             List<MergeWave> waves = new List<MergeWave>();
             BigInteger gained = BigInteger.Zero;
-            long[] preferredIds = { droppedId };
-            MergeResolver mergeResolver = new MergeResolver(Rules, _gravityResolver, _scoreCalculator);
+            long[] preferredIds;
             int waveIndex = 1;
+            bool continueChain = true;
 
-            while (true)
+            if (isOverflowMerge)
+            {
+                TileState topTile;
+                Board.TryGetTile(landing, out topTile);
+                TileValue mergedValue = topTile.Value.MultiplyByPowerOfTwo(1);
+                TileState survivorAfter = new TileState(topTile.Id, mergedValue, topTile.Position);
+                Board.RemoveTile(topTile.Position);
+                Board.PlaceTile(survivorAfter);
+
+                TileMerge overflowMerge = new TileMerge(
+                    1,
+                    topTile,
+                    survivorAfter,
+                    new[] { droppedTile });
+                BigInteger overflowScore = _scoreCalculator.Calculate(mergedValue, 1);
+                TileMovement[] overflowGravity = _gravityResolver.Resolve(Board);
+                MergeWave overflowWave = new MergeWave(
+                    1,
+                    new[] { overflowMerge },
+                    overflowGravity,
+                    new[] { survivorAfter.Id },
+                    overflowScore);
+                waves.Add(overflowWave);
+                gained += overflowWave.Score;
+                preferredIds = new[] { survivorAfter.Id };
+                waveIndex = 2;
+                continueChain = Rules.AllowChainMerges;
+            }
+            else
+            {
+                Board.PlaceTile(droppedTile);
+                preferredIds = new[] { droppedId };
+            }
+
+            MergeResolver mergeResolver = new MergeResolver(Rules, _gravityResolver, _scoreCalculator);
+            while (continueChain)
             {
                 MergeWave wave = mergeResolver.ResolveWave(Board, waveIndex, preferredIds);
                 if (wave == null)
@@ -213,7 +255,7 @@ namespace NumberDrop.Application
 
             Current = Next;
             Next = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
-            IsGameOver = _gameOverEvaluator.IsGameOver(Board);
+            IsGameOver = _gameOverEvaluator.IsGameOver(Board, Current);
 
             return TurnResult.Accept(
                 before,
@@ -236,6 +278,11 @@ namespace NumberDrop.Application
             int top = _undoHistory.Count - 1;
             PlayableSnapshot snapshot = _undoHistory[top];
             _undoHistory.RemoveAt(top);
+            UndoUsesRemaining = Math.Max(0, UndoUsesRemaining - 1);
+            if (UndoUsesRemaining == 0)
+            {
+                _undoHistory.Clear();
+            }
             RestorePlayable(snapshot);
             Records.EnsureCurrentWeek(_weekProvider.GetCurrentWeekId());
             return true;
@@ -248,6 +295,7 @@ namespace NumberDrop.Application
             Score = BigInteger.Zero;
             NextTileId = 1L;
             IsGameOver = false;
+            UndoUsesRemaining = DefaultUndoUsesPerGame;
             _undoHistory.Clear();
             Current = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
             Next = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
@@ -265,7 +313,10 @@ namespace NumberDrop.Application
                 MergeMode = Rules.MergeMode.ToString(),
                 AllowChainMerges = Rules.AllowChainMerges,
                 Playable = ToSerializablePlayable(CapturePlayable()),
-                UndoHistory = ToSerializableHistory(_undoHistory),
+                UndoUsesRemaining = UndoUsesRemaining,
+                UndoHistory = UndoUsesRemaining > 0
+                    ? ToSerializableHistory(_undoHistory)
+                    : Array.Empty<SerializablePlayableState>(),
                 Records = new SerializableRecords
                 {
                     GlobalScore = ToInvariant(Records.GlobalScore),
@@ -346,6 +397,10 @@ namespace NumberDrop.Application
 
             if (state.UndoHistory == null)
                 throw new InvalidOperationException("Saved undo history is missing.");
+            if (state.UndoUsesRemaining < 0 || state.UndoUsesRemaining > DefaultUndoUsesPerGame)
+                throw new InvalidOperationException("Saved undo counter is invalid.");
+            if (state.UndoUsesRemaining == 0 && state.UndoHistory.Length > 0)
+                throw new InvalidOperationException("Saved undo history is inconsistent with remaining undo uses.");
             int undoStart = Math.Max(
                 0,
                 state.UndoHistory.Length - MaximumUndoHistory);
@@ -365,7 +420,8 @@ namespace NumberDrop.Application
                 playable.GameOver,
                 records,
                 weekProvider,
-                undoHistory);
+                undoHistory,
+                state.UndoUsesRemaining);
         }
 
         private DropRejection GetRejection(int column)
@@ -381,7 +437,8 @@ namespace NumberDrop.Application
             }
 
             BoardPosition ignored;
-            return Board.TryGetLandingPosition(column, out ignored)
+            bool isOverflow;
+            return Board.TryGetDropTarget(column, Current, out ignored, out isOverflow)
                 ? DropRejection.None
                 : DropRejection.ColumnFull;
         }
@@ -426,6 +483,12 @@ namespace NumberDrop.Application
 
         private void RememberUndoSnapshot()
         {
+            if (UndoUsesRemaining <= 0)
+            {
+                _undoHistory.Clear();
+                return;
+            }
+
             PlayableSnapshot snapshot = CapturePlayable();
             if (_undoHistory.Count >= MaximumUndoHistory)
                 _undoHistory.RemoveAt(0);
@@ -558,7 +621,7 @@ namespace NumberDrop.Application
                 throw new InvalidOperationException("Saved queue values must be powers of two.");
             }
 
-            ValidateStableBoard(board, state.GameOver);
+            ValidateStableBoard(board, state.GameOver, current);
             ValidatePlayable(board, score, state.NextTileId, rules);
             return new PlayableSnapshot(
                 board,
@@ -604,7 +667,7 @@ namespace NumberDrop.Application
             return parsed;
         }
 
-        private static void ValidateStableBoard(BoardState board, bool gameOver)
+        private static void ValidateStableBoard(BoardState board, bool gameOver, TileValue current)
         {
             for (int column = 0; column < board.Columns; column++)
             {
@@ -624,7 +687,8 @@ namespace NumberDrop.Application
                 }
             }
 
-            if (gameOver != board.IsFull)
+            bool expectedGameOver = new GameOverEvaluator().IsGameOver(board, current);
+            if (gameOver != expectedGameOver)
             {
                 throw new InvalidOperationException("Saved game-over flag is inconsistent with the board.");
             }
