@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using NumberDrop.Application;
+using NumberDrop.Domain;
 
 namespace NumberDrop.Infrastructure
 {
@@ -80,18 +81,80 @@ namespace NumberDrop.Infrastructure
             _saveCommand = new SaveGameCommand();
         }
 
+        public static string GetMainFileName(GameDifficulty difficulty)
+        {
+            return "number_drop_save_" + GetSlotKey(difficulty) + ".json";
+        }
+
+        public static string GetBackupFileName(GameDifficulty difficulty)
+        {
+            return "number_drop_save_" + GetSlotKey(difficulty) + ".backup.json";
+        }
+
         public bool Save(GameSession session)
+        {
+            return SaveToSlot(session, MainFileName, BackupFileName);
+        }
+
+        public bool SaveForDifficulty(GameSession session)
+        {
+            if (session == null) throw new ArgumentNullException(nameof(session));
+            GameDifficulty difficulty = session.Rules.Difficulty;
+            return SaveToSlot(session, GetMainFileName(difficulty), GetBackupFileName(difficulty));
+        }
+
+        public GameLoadResult TryLoad()
+        {
+            return TryLoadFromSlot(MainFileName, BackupFileName, true);
+        }
+
+        public GameLoadResult TryLoadForDifficulty(GameDifficulty difficulty)
+        {
+            string mainFile = GetMainFileName(difficulty);
+            string backupFile = GetBackupFileName(difficulty);
+            if (_storage.Exists(mainFile) || _storage.Exists(backupFile))
+            {
+                return TryLoadFromSlot(mainFile, backupFile, true);
+            }
+
+            // Backwards compatibility: fall back to the legacy single-slot save if it matches this difficulty.
+            if (_storage.Exists(MainFileName) || _storage.Exists(BackupFileName))
+            {
+                GameLoadResult legacy = TryLoadFromSlot(MainFileName, BackupFileName, false);
+                if (legacy.Success && legacy.Session.Rules.Difficulty == difficulty)
+                {
+                    return legacy;
+                }
+            }
+
+            return GameLoadResult.NewGameRequired("No saved game exists for " + difficulty + ".");
+        }
+
+        public bool TryGetResumableSession(GameDifficulty difficulty, out GameSession session)
+        {
+            GameLoadResult loaded = TryLoadForDifficulty(difficulty);
+            if (loaded.Success && loaded.Session.HasInProgressGame)
+            {
+                session = loaded.Session;
+                return true;
+            }
+
+            session = null;
+            return false;
+        }
+
+        private bool SaveToSlot(GameSession session, string mainFileName, string backupFileName)
         {
             if (session == null) throw new ArgumentNullException(nameof(session));
             try
             {
-                PreserveInvalidMainBeforeReplacement();
+                PreserveInvalidMainBeforeReplacement(mainFileName);
                 SaveFileEnvelope envelope = SaveFileEnvelope.Create(
                     _saveCommand.Execute(session),
                     _clock.UtcNow,
                     _serializer);
                 string json = _serializer.Serialize(envelope, true);
-                _storage.WriteAllTextAtomic(MainFileName, json, BackupFileName);
+                _storage.WriteAllTextAtomic(mainFileName, json, backupFileName);
                 return true;
             }
             catch (Exception exception) when (
@@ -105,29 +168,29 @@ namespace NumberDrop.Infrastructure
             }
         }
 
-        public GameLoadResult TryLoad()
+        private GameLoadResult TryLoadFromSlot(string mainFileName, string backupFileName, bool preserveCorrupt)
         {
             string mainError;
             GameSession session;
-            if (TryLoadFile(MainFileName, out session, out mainError))
+            if (TryLoadFile(mainFileName, out session, out mainError))
             {
                 return GameLoadResult.Loaded(session, GameLoadSource.MainFile);
             }
 
-            if (_storage.Exists(MainFileName))
+            if (preserveCorrupt && _storage.Exists(mainFileName))
             {
-                TryPreserve(MainFileName, mainError);
+                TryPreserve(mainFileName, mainError);
             }
 
             string backupError;
-            if (TryLoadFile(BackupFileName, out session, out backupError))
+            if (TryLoadFile(backupFileName, out session, out backupError))
             {
                 return GameLoadResult.Loaded(session, GameLoadSource.BackupFile);
             }
 
-            if (_storage.Exists(BackupFileName))
+            if (preserveCorrupt && _storage.Exists(backupFileName))
             {
-                TryPreserve(BackupFileName, backupError);
+                TryPreserve(backupFileName, backupError);
             }
 
             string combined = "No valid saved game was available.";
@@ -167,17 +230,17 @@ namespace NumberDrop.Infrastructure
             }
         }
 
-        private void PreserveInvalidMainBeforeReplacement()
+        private void PreserveInvalidMainBeforeReplacement(string mainFileName)
         {
-            if (!_storage.Exists(MainFileName)) return;
+            if (!_storage.Exists(mainFileName)) return;
 
-            string json = _storage.ReadAllText(MainFileName);
+            string json = _storage.ReadAllText(mainFileName);
             SaveFileEnvelope ignoredEnvelope;
             string ignoredJson;
             string error;
             if (!_validator.TryValidate(json, out ignoredEnvelope, out ignoredJson, out error))
             {
-                _corruptHandler.Preserve(MainFileName, error, _clock.UtcNow);
+                _corruptHandler.Preserve(mainFileName, error, _clock.UtcNow);
             }
         }
 
@@ -190,6 +253,16 @@ namespace NumberDrop.Infrastructure
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 _logError("Number Drop could not preserve corrupt file '" + fileName + "': " + exception.Message);
+            }
+        }
+
+        private static string GetSlotKey(GameDifficulty difficulty)
+        {
+            switch (difficulty)
+            {
+                case GameDifficulty.Easy: return "easy";
+                case GameDifficulty.Hard: return "hard";
+                default: return "normal";
             }
         }
     }

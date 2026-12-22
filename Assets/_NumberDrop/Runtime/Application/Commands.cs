@@ -7,16 +7,40 @@ namespace NumberDrop.Application
     {
         private readonly ISeedProvider _seedProvider;
         private readonly IWeekProvider _weekProvider;
+        private readonly IDayProvider _dayProvider;
 
-        public NewGameCommand(ISeedProvider seedProvider, IWeekProvider weekProvider)
+        public NewGameCommand(
+            ISeedProvider seedProvider,
+            IWeekProvider weekProvider,
+            IDayProvider dayProvider = null)
         {
             _seedProvider = seedProvider ?? throw new ArgumentNullException(nameof(seedProvider));
             _weekProvider = weekProvider ?? throw new ArgumentNullException(nameof(weekProvider));
+            _dayProvider = dayProvider ?? new SystemDayProvider();
         }
 
         public GameSession Execute(GameDifficulty difficulty = GameDifficulty.Normal)
         {
             return Execute(_seedProvider.CreateSeed(), GameSession.DefaultStream, difficulty);
+        }
+
+        public GameSession ExecutePreservingRecords(
+            GameDifficulty difficulty,
+            PlayerRecords preservedRecords)
+        {
+            GameRules rules = new GameRules(
+                GameRules.DefaultRows,
+                GameRules.DefaultColumns,
+                difficulty,
+                MergeMode.Adjacent,
+                true);
+            return GameSession.CreateNewWithRecords(
+                rules,
+                _seedProvider.CreateSeed(),
+                GameSession.DefaultStream,
+                preservedRecords,
+                _weekProvider,
+                _dayProvider);
         }
 
         public GameSession Execute(
@@ -31,7 +55,7 @@ namespace NumberDrop.Application
                 difficulty,
                 mergeMode,
                 true);
-            return GameSession.CreateNew(rules, seed, stream, _weekProvider);
+            return GameSession.CreateNew(rules, seed, stream, _weekProvider, _dayProvider);
         }
     }
 
@@ -90,15 +114,17 @@ namespace NumberDrop.Application
     public sealed class LoadGameCommand
     {
         private readonly IWeekProvider _weekProvider;
+        private readonly IDayProvider _dayProvider;
 
-        public LoadGameCommand(IWeekProvider weekProvider)
+        public LoadGameCommand(IWeekProvider weekProvider, IDayProvider dayProvider = null)
         {
             _weekProvider = weekProvider ?? throw new ArgumentNullException(nameof(weekProvider));
+            _dayProvider = dayProvider ?? new SystemDayProvider();
         }
 
         public GameSession Execute(SerializableGameState state)
         {
-            return GameSession.RestoreSerializableState(state, _weekProvider);
+            return GameSession.RestoreSerializableState(state, _weekProvider, _dayProvider);
         }
     }
 }

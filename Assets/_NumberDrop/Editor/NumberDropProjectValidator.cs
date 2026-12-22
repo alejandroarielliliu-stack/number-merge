@@ -171,6 +171,9 @@ namespace NumberDrop.Editor
                 RequireNamedObject(scene, "EffectsLayer", errors);
                 RequireNamedObject(scene, "ControlsRoot", errors);
                 RequireNamedObject(scene, "OverlayRoot", errors);
+                RequireNamedObject(scene, "StartMenuOverlay", errors);
+                RequireNamedObject(scene, "ContinueGameOverlay", errors);
+                RequireNamedObject(scene, "QuickHelpOverlay", errors);
                 RequireNamedObject(scene, "PauseOverlay", errors);
                 RequireNamedObject(scene, "RestartConfirmationOverlay", errors);
                 RequireNamedObject(scene, "GameOverOverlay", errors);
@@ -187,6 +190,9 @@ namespace NumberDrop.Editor
                 RequireOne<AnimationCoordinator>(scene, errors);
                 RequireOne<HudView>(scene, errors);
                 RequireOne<NextTileView>(scene, errors);
+                RequireOne<StartMenuView>(scene, errors);
+                RequireOne<ContinueGameView>(scene, errors);
+                RequireOne<QuickHelpView>(scene, errors);
                 RequireOne<PauseView>(scene, errors);
                 RequireOne<RestartConfirmationView>(scene, errors);
                 RequireOne<GameOverView>(scene, errors);

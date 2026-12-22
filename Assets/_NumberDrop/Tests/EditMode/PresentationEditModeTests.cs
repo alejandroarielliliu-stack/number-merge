@@ -115,6 +115,29 @@ namespace NumberDrop.Tests.EditMode
         {
             PresentationState state = new PresentationState(); state.SetSettings(true);
             Assert.IsTrue(state.HasBlockingOverlay); Assert.IsFalse(state.CanAcceptBoardInput);
+
+            state.ResetForSession(false);
+            state.SetStartMenu(true);
+            Assert.IsTrue(state.HasBlockingOverlay); Assert.IsFalse(state.CanAcceptBoardInput);
+
+            state.ResetForSession(false);
+            state.SetContinuePrompt(true);
+            Assert.IsTrue(state.HasBlockingOverlay); Assert.IsFalse(state.CanAcceptBoardInput);
+
+            state.ResetForSession(false);
+            state.SetQuickHelp(true);
+            Assert.IsTrue(state.HasBlockingOverlay); Assert.IsFalse(state.CanAcceptBoardInput);
+        }
+
+        [Test]
+        public void StartMenuView_DifficultyNormalizationRoundTripsCleanly()
+        {
+            Assert.AreEqual(GameDifficulty.Easy, StartMenuView.NormalizedToDifficulty(StartMenuView.DifficultyToNormalized(GameDifficulty.Easy)));
+            Assert.AreEqual(GameDifficulty.Normal, StartMenuView.NormalizedToDifficulty(StartMenuView.DifficultyToNormalized(GameDifficulty.Normal)));
+            Assert.AreEqual(GameDifficulty.Hard, StartMenuView.NormalizedToDifficulty(StartMenuView.DifficultyToNormalized(GameDifficulty.Hard)));
+            Assert.AreEqual("MODO FÁCIL", HudView.FormatDifficulty(GameDifficulty.Easy));
+            Assert.AreEqual("MODO MEDIO", HudView.FormatDifficulty(GameDifficulty.Normal));
+            Assert.AreEqual("MODO DIFÍCIL", HudView.FormatDifficulty(GameDifficulty.Hard));
         }
 
         [Test]

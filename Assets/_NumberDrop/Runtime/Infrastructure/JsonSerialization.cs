@@ -127,6 +127,13 @@ namespace NumberDrop.Infrastructure
                 !TryNonNegative(state.Records.HighestTile, out highest))
                 return Fail("Record values must be invariant non-negative integers.", out error);
             if (weekly > global) return Fail("Weekly record cannot exceed global record.", out error);
+            if (!string.IsNullOrWhiteSpace(state.Records.DailyScore))
+            {
+                BigInteger daily;
+                if (!TryNonNegative(state.Records.DailyScore, out daily))
+                    return Fail("Daily record must be an invariant non-negative integer.", out error);
+                if (daily > global) return Fail("Daily record cannot exceed global record.", out error);
+            }
             if (highest > BigInteger.Zero && !IsPowerOfTwo(highest))
                 return Fail("Highest tile must be zero or a power of two.", out error);
             if (string.IsNullOrWhiteSpace(state.Records.WeekId))

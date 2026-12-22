@@ -37,6 +37,24 @@ namespace NumberDrop.Application
         }
     }
 
+    public interface IDayProvider
+    {
+        string GetCurrentDayId();
+    }
+
+    public sealed class SystemDayProvider : IDayProvider
+    {
+        public string GetCurrentDayId()
+        {
+            return GetDayId(DateTime.Now.Date);
+        }
+
+        public static string GetDayId(DateTime localDate)
+        {
+            return localDate.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        }
+    }
+
     public interface ISeedProvider
     {
         ulong CreateSeed();
@@ -60,7 +78,12 @@ namespace NumberDrop.Application
     public sealed class PlayerRecords
     {
         public PlayerRecords(string currentWeekId)
-            : this(BigInteger.Zero, BigInteger.Zero, currentWeekId, BigInteger.Zero, 0L, 0L)
+            : this(currentWeekId, SystemDayProvider.GetDayId(DateTime.Now.Date))
+        {
+        }
+
+        public PlayerRecords(string currentWeekId, string currentDayId)
+            : this(BigInteger.Zero, BigInteger.Zero, currentWeekId, BigInteger.Zero, currentDayId, BigInteger.Zero, 0L, 0L)
         {
         }
 
@@ -71,9 +94,31 @@ namespace NumberDrop.Application
             BigInteger highestTile,
             long acceptedTurns,
             long mergeGroups)
+            : this(
+                globalScore,
+                weeklyScore,
+                weekId,
+                BigInteger.Zero,
+                SystemDayProvider.GetDayId(DateTime.Now.Date),
+                highestTile,
+                acceptedTurns,
+                mergeGroups)
+        {
+        }
+
+        public PlayerRecords(
+            BigInteger globalScore,
+            BigInteger weeklyScore,
+            string weekId,
+            BigInteger dailyScore,
+            string dayId,
+            BigInteger highestTile,
+            long acceptedTurns,
+            long mergeGroups)
         {
             if (globalScore < BigInteger.Zero || weeklyScore < BigInteger.Zero ||
-                highestTile < BigInteger.Zero || acceptedTurns < 0 || mergeGroups < 0)
+                dailyScore < BigInteger.Zero || highestTile < BigInteger.Zero ||
+                acceptedTurns < 0 || mergeGroups < 0)
             {
                 throw new ArgumentOutOfRangeException("Historical values cannot be negative.");
             }
@@ -83,9 +128,16 @@ namespace NumberDrop.Application
                 throw new ArgumentException("Week ID is required.", nameof(weekId));
             }
 
+            if (string.IsNullOrWhiteSpace(dayId))
+            {
+                throw new ArgumentException("Day ID is required.", nameof(dayId));
+            }
+
             GlobalScore = globalScore;
             WeeklyScore = weeklyScore;
             WeekId = weekId;
+            DailyScore = dailyScore;
+            DayId = dayId;
             HighestTile = highestTile;
             AcceptedTurns = acceptedTurns;
             MergeGroups = mergeGroups;
@@ -94,9 +146,24 @@ namespace NumberDrop.Application
         public BigInteger GlobalScore { get; private set; }
         public BigInteger WeeklyScore { get; private set; }
         public string WeekId { get; private set; }
+        public BigInteger DailyScore { get; private set; }
+        public string DayId { get; private set; }
         public BigInteger HighestTile { get; private set; }
         public long AcceptedTurns { get; private set; }
         public long MergeGroups { get; private set; }
+
+        public PlayerRecords Clone()
+        {
+            return new PlayerRecords(
+                GlobalScore,
+                WeeklyScore,
+                WeekId,
+                DailyScore,
+                DayId,
+                HighestTile,
+                AcceptedTurns,
+                MergeGroups);
+        }
 
         public void EnsureCurrentWeek(string currentWeekId)
         {
@@ -112,13 +179,38 @@ namespace NumberDrop.Application
             }
         }
 
+        public void EnsureCurrentDay(string currentDayId)
+        {
+            if (string.IsNullOrWhiteSpace(currentDayId))
+            {
+                throw new ArgumentException("Day ID is required.", nameof(currentDayId));
+            }
+
+            if (!string.Equals(DayId, currentDayId, StringComparison.Ordinal))
+            {
+                DayId = currentDayId;
+                DailyScore = BigInteger.Zero;
+            }
+        }
+
         public void ObserveAcceptedTurn(
             BigInteger currentScore,
             BigInteger boardHighest,
             int mergeGroups,
             string currentWeekId)
         {
+            ObserveAcceptedTurn(currentScore, boardHighest, mergeGroups, currentWeekId, DayId);
+        }
+
+        public void ObserveAcceptedTurn(
+            BigInteger currentScore,
+            BigInteger boardHighest,
+            int mergeGroups,
+            string currentWeekId,
+            string currentDayId)
+        {
             EnsureCurrentWeek(currentWeekId);
+            EnsureCurrentDay(currentDayId);
             if (currentScore > GlobalScore)
             {
                 GlobalScore = currentScore;
@@ -127,6 +219,11 @@ namespace NumberDrop.Application
             if (currentScore > WeeklyScore)
             {
                 WeeklyScore = currentScore;
+            }
+
+            if (currentScore > DailyScore)
+            {
+                DailyScore = currentScore;
             }
 
             if (boardHighest > HighestTile)

@@ -69,18 +69,29 @@ namespace NumberDrop.Presentation
         {
             if (session == null) return;
             string scoreText = TileValueFormatter.FormatScore(session.Score);
+            string dayText = TileValueFormatter.FormatScore(session.Records.DailyScore);
             string weekText = TileValueFormatter.FormatScore(session.Records.WeeklyScore);
             string bestText = TileValueFormatter.FormatScore(session.Records.GlobalScore);
             if (scoreLabel != null) scoreLabel.text = scoreText;
             if (recordsLabel != null) recordsLabel.text = "RÉCORD " + bestText + "   SEMANA " + weekText;
             if (highestLabel != null) highestLabel.text = "FICHA MÁX. " + TileValueFormatter.Format(session.Records.HighestTile);
             if (modeRightLabel != null)
-                modeRightLabel.text = session.Rules.Difficulty == Domain.GameDifficulty.Hard ? "DIFÍCIL" : "NORMAL";
-            if (dayValueLabel != null) dayValueLabel.text = scoreText;
+            {
+                switch (session.Rules.Difficulty)
+                {
+                    case Domain.GameDifficulty.Easy: modeRightLabel.text = "FÁCIL"; break;
+                    case Domain.GameDifficulty.Hard: modeRightLabel.text = "DIFÍCIL"; break;
+                    default: modeRightLabel.text = "MEDIO"; break;
+                }
+            }
+            if (dayValueLabel != null) dayValueLabel.text = dayText;
             if (weekValueLabel != null) weekValueLabel.text = weekText;
             if (allTimeValueLabel != null) allTimeValueLabel.text = bestText;
             if (recordIndicator != null) recordIndicator.text =
-                session.Score > BigInteger.Zero && (session.Score == session.Records.GlobalScore || session.Score == session.Records.WeeklyScore)
+                session.Score > BigInteger.Zero &&
+                (session.Score == session.Records.GlobalScore ||
+                 session.Score == session.Records.WeeklyScore ||
+                 session.Score == session.Records.DailyScore)
                     ? "¡NUEVO RÉCORD!" : string.Empty;
             SetUndoAvailable(session.CanUndo);
             base.Show();

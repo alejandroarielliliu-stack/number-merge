@@ -76,11 +76,9 @@ namespace NumberDrop.Presentation
             if (session == null) return;
             using (UpdateMarker.Auto())
             {
-                if (session.Score > _dailyBest) _dailyBest = session.Score;
+                _dailyBest = session.Records.DailyScore;
                 _weeklyBest = session.Records.WeeklyScore;
                 _globalBest = session.Records.GlobalScore;
-                if (_dailyBest == BigInteger.Zero && _weeklyBest > BigInteger.Zero)
-                    _dailyBest = _weeklyBest;
 
                 if (scoreLabel != null) scoreLabel.text = TileValueFormatter.FormatScore(session.Score);
                 if (bestLabel != null) bestLabel.text = "RÉCORD " + TileValueFormatter.FormatScore(_globalBest);
@@ -125,7 +123,12 @@ namespace NumberDrop.Presentation
 
         public static string FormatDifficulty(GameDifficulty difficulty)
         {
-            return difficulty == GameDifficulty.Hard ? "MODO DIFÍCIL" : "MODO NORMAL";
+            switch (difficulty)
+            {
+                case GameDifficulty.Easy: return "MODO FÁCIL";
+                case GameDifficulty.Hard: return "MODO DIFÍCIL";
+                default: return "MODO MEDIO";
+            }
         }
 
         private void ApplyTickerSlot(int slot)

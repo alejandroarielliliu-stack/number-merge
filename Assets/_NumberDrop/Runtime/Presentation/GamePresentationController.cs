@@ -24,10 +24,15 @@ namespace NumberDrop.Presentation
         [SerializeField] private TouchInputController touchInput;
         [SerializeField] private KeyboardInputController keyboardInput;
         [Header("Overlays")]
+        [SerializeField] private StartMenuView startMenuView;
+        [SerializeField] private ContinueGameView continueGameView;
+        [SerializeField] private QuickHelpView quickHelpView;
         [SerializeField] private PauseView pauseView;
         [SerializeField] private RestartConfirmationView restartView;
         [SerializeField] private GameOverView gameOverView;
         [SerializeField] private SettingsView settingsView;
+
+        public static bool SuppressStartMenuForTests { get; set; }
 
         private GameRuntimeContext _context;
         private readonly PresentationState _state = new PresentationState();
@@ -36,7 +41,9 @@ namespace NumberDrop.Presentation
         private bool _pointerConsumed;
         private bool _pausedBeforeSettings;
         private bool _gameOverBeforeSettings;
+        private bool _startMenuBeforeSettings;
         private bool _undoInProgress;
+        private Application.GameSession _pendingResumableSession;
         private System.Numerics.BigInteger _displayedScore;
 
         public PresentationState State { get { return _state; } }
@@ -91,6 +98,16 @@ namespace NumberDrop.Presentation
             uiSfx = ui;
         }
 
+        public void ConfigureMenuOverlays(
+            StartMenuView startMenu,
+            ContinueGameView continueModal,
+            QuickHelpView quickHelp)
+        {
+            startMenuView = startMenu;
+            continueGameView = continueModal;
+            quickHelpView = quickHelp;
+        }
+
         private IEnumerator Start()
         {
             HideAllOverlays();
@@ -116,11 +133,21 @@ namespace NumberDrop.Presentation
                 context.Config.Animation,
                 context.Settings);
             if (audioService != null) audioService.BindSettings(context.Settings);
+            if (startMenuView != null)
+            {
+                startMenuView.DifficultySelected -= HandleMenuDifficultySelected;
+                startMenuView.DifficultySelected += HandleMenuDifficultySelected;
+            }
             _state.ResetForSession(context.Sessions.Session.IsGameOver);
             _displayedScore = context.Sessions.Session.Score;
             _selectedColumn = Mathf.Clamp(_selectedColumn, 0, context.Sessions.Session.Board.Columns - 1);
             RefreshStableViews();
             if (gameplayHint != null) gameplayHint.ShowInitial();
+            if (startMenuView != null && !SuppressStartMenuForTests)
+            {
+                OpenStartMenu(false);
+                return;
+            }
             context.Sessions.SetInteractionEnabled(!_state.IsGameOver);
             if (_state.IsGameOver) ShowGameOver();
         }
@@ -305,14 +332,132 @@ namespace NumberDrop.Presentation
             RestoreInteractionIfPossible();
         }
 
+        public void OpenStartMenu(bool saveCurrentImmediately = true)
+        {
+            if (!IsReady || startMenuView == null) return;
+            CancelPointer();
+            animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
+            if (feedbackController != null) feedbackController.CancelEffects();
+            if (saveCurrentImmediately)
+            {
+                _context.Saves.SaveNow();
+            }
+
+            _pendingResumableSession = null;
+            HideAllOverlays();
+            _state.ResetForSession(false);
+            _state.SetStartMenu(true);
+            _context.Sessions.SetInteractionEnabled(false);
+            if (dropPreviewView != null) dropPreviewView.Hide();
+
+            GameDifficulty selected = _context.Difficulty.SelectedForNextGame;
+            PreviewDifficultyBoardOnMenu(selected);
+            startMenuView.ShowForDifficulty(selected);
+        }
+
+        public void ReturnToMenuFromGameplay()
+        {
+            if (!IsReady) return;
+            if (startMenuView == null)
+            {
+                TogglePause();
+                return;
+            }
+
+            if (uiSfx != null) uiSfx.PlayClose();
+            OpenStartMenu(true);
+        }
+
+        public void SelectMenuDifficulty(GameDifficulty difficulty)
+        {
+            if (!IsReady) return;
+            _context.Difficulty.SelectForNextGame(difficulty);
+            PreviewDifficultyBoardOnMenu(difficulty);
+            if (startMenuView != null && startMenuView.IsOpen && startMenuView.SelectedDifficulty != difficulty)
+                startMenuView.SetDifficultyImmediate(difficulty);
+            if (uiSfx != null) uiSfx.PlayOptionChanged();
+        }
+
+        public void RequestPlayFromMenu()
+        {
+            if (!IsReady) return;
+            GameDifficulty selected = _context.Difficulty.SelectedForNextGame;
+            Application.GameSession resumable;
+            if (continueGameView != null && _context.Sessions.HasResumableGame(selected, out resumable))
+            {
+                _pendingResumableSession = resumable;
+                if (startMenuView != null) startMenuView.Hide();
+                _state.SetStartMenu(false);
+                _state.SetContinuePrompt(true);
+                _context.Sessions.SetInteractionEnabled(false);
+                boardView.Synchronize(resumable.Board);
+                hudView.Show(resumable);
+                nextTileView.Show(resumable.Current, resumable.Next);
+                if (dropPreviewView != null) dropPreviewView.Hide();
+                continueGameView.Show();
+                if (uiSfx != null) uiSfx.PlayOpen();
+                return;
+            }
+
+            if (startMenuView != null) startMenuView.Hide();
+            _context.Sessions.StartNewGame(selected);
+            _context.Saves.SaveNow();
+            EnterGameplayFromMenu();
+            if (uiSfx != null) uiSfx.PlayConfirm();
+        }
+
+        public void ConfirmContinueSavedGame()
+        {
+            if (!IsReady || !_state.IsContinuePromptOpen) return;
+            Application.GameSession resumable = _pendingResumableSession;
+            _pendingResumableSession = null;
+            if (continueGameView != null) continueGameView.Hide();
+            if (resumable != null)
+            {
+                _context.Sessions.AdoptSession(resumable);
+            }
+            EnterGameplayFromMenu();
+            if (uiSfx != null) uiSfx.PlayConfirm();
+        }
+
+        public void ConfirmRestartFromContinueModal()
+        {
+            if (!IsReady || !_state.IsContinuePromptOpen) return;
+            GameDifficulty selected = _context.Difficulty.SelectedForNextGame;
+            _pendingResumableSession = null;
+            if (continueGameView != null) continueGameView.Hide();
+            _context.Sessions.StartNewGame(selected);
+            _context.Saves.SaveNow();
+            EnterGameplayFromMenu();
+            if (gameplaySfx != null) gameplaySfx.PlayRestart();
+        }
+
+        public void OpenQuickHelp()
+        {
+            if (!IsReady || quickHelpView == null || _state.IsQuickHelpOpen) return;
+            _state.SetQuickHelp(true);
+            quickHelpView.Show();
+            if (uiSfx != null) uiSfx.PlayOpen();
+        }
+
+        public void CloseQuickHelp()
+        {
+            if (!_state.IsQuickHelpOpen || quickHelpView == null) return;
+            quickHelpView.Hide();
+            _state.SetQuickHelp(false);
+            if (uiSfx != null) uiSfx.PlayClose();
+        }
+
         public void OpenSettings()
         {
             if (!IsReady || _state.IsAnimating || _state.IsGameOver || _state.IsSettingsOpen) return;
             CancelPointer();
             _pausedBeforeSettings = _state.IsPaused;
             _gameOverBeforeSettings = _state.IsGameOver;
-            if (_pausedBeforeSettings) pauseView.Hide();
-            if (_gameOverBeforeSettings) gameOverView.Hide();
+            _startMenuBeforeSettings = _state.IsStartMenuOpen;
+            if (_pausedBeforeSettings && pauseView != null) pauseView.Hide();
+            if (_gameOverBeforeSettings && gameOverView != null) gameOverView.Hide();
+            if (_startMenuBeforeSettings && startMenuView != null) startMenuView.Hide();
             _state.SetSettings(true);
             _context.Sessions.SetInteractionEnabled(false);
             RefreshSettingsView();
@@ -326,8 +471,13 @@ namespace NumberDrop.Presentation
             settingsView.Hide();
             _state.SetSettings(false);
             if (uiSfx != null) uiSfx.PlayClose();
-            if (_pausedBeforeSettings) pauseView.Show();
-            if (_gameOverBeforeSettings) gameOverView.Show(_context.Sessions.Session);
+            if (_startMenuBeforeSettings && startMenuView != null)
+            {
+                startMenuView.ShowForDifficulty(_context.Difficulty.SelectedForNextGame);
+                return;
+            }
+            if (_pausedBeforeSettings && pauseView != null) pauseView.Show();
+            if (_gameOverBeforeSettings && gameOverView != null) gameOverView.Show(_context.Sessions.Session);
             RestoreInteractionIfPossible();
         }
 
@@ -361,7 +511,10 @@ namespace NumberDrop.Presentation
         {
             if (!IsReady) return;
             GameDifficulty current = _context.Difficulty.SelectedForNextGame;
-            _context.Difficulty.SelectForNextGame(current == GameDifficulty.Normal ? GameDifficulty.Hard : GameDifficulty.Normal);
+            GameDifficulty next = current == GameDifficulty.Easy
+                ? GameDifficulty.Normal
+                : (current == GameDifficulty.Normal ? GameDifficulty.Hard : GameDifficulty.Easy);
+            _context.Difficulty.SelectForNextGame(next);
             if (uiSfx != null) uiSfx.PlayOptionChanged();
             RefreshSettingsView();
         }
@@ -370,7 +523,11 @@ namespace NumberDrop.Presentation
         {
             if (!IsReady) return;
             CancelAndResynchronize();
-            _context.Sessions.StartNewGame(_context.Difficulty.SelectedForNextGame);
+            GameDifficulty activeDifficulty = _context.Sessions.Session != null
+                ? _context.Sessions.Session.Rules.Difficulty
+                : _context.Difficulty.SelectedForNextGame;
+            _context.Sessions.StartNewGame(activeDifficulty);
+            _context.Saves.SaveNow();
             HideAllOverlays();
             _state.ResetForSession(false);
             boardView.Synchronize(_context.Sessions.Session.Board);
@@ -381,9 +538,13 @@ namespace NumberDrop.Presentation
 
         public void HandleBack()
         {
+            if (_state.IsQuickHelpOpen) { CloseQuickHelp(); return; }
             if (_state.IsSettingsOpen) { CloseSettings(); return; }
+            if (_state.IsContinuePromptOpen) { OpenStartMenu(false); return; }
             if (_state.IsRestartConfirmationOpen) { CloseRestartConfirmation(); return; }
-            if (_state.IsGameOver) return;
+            if (_state.IsStartMenuOpen) return;
+            if (_state.IsGameOver) { ReturnToMenuFromGameplay(); return; }
+            if (startMenuView != null) { ReturnToMenuFromGameplay(); return; }
             TogglePause();
         }
 
@@ -438,10 +599,45 @@ namespace NumberDrop.Presentation
 
         private void OnDestroy()
         {
+            if (startMenuView != null)
+            {
+                startMenuView.DifficultySelected -= HandleMenuDifficultySelected;
+            }
             if (animationCoordinator == null) return;
             animationCoordinator.LandingReached -= HandleLandingReached;
             animationCoordinator.LandingImpacted -= HandleLandingImpacted;
             animationCoordinator.MergeImpacted -= HandleMergeImpacted;
+        }
+
+        private void HandleMenuDifficultySelected(GameDifficulty difficulty)
+        {
+            SelectMenuDifficulty(difficulty);
+        }
+
+        private void PreviewDifficultyBoardOnMenu(GameDifficulty difficulty)
+        {
+            if (!IsReady) return;
+            GameLoadResult peek = _context.Sessions.PeekDifficultySlot(difficulty);
+            if (peek.Success && peek.Session != null)
+            {
+                boardView.Synchronize(peek.Session.Board);
+                hudView.Show(peek.Session);
+                nextTileView.Show(peek.Session.Current, peek.Session.Next);
+            }
+            else
+            {
+                boardView.Synchronize(new BoardState());
+            }
+        }
+
+        private void EnterGameplayFromMenu()
+        {
+            HideAllOverlays();
+            _state.ResetForSession(_context.Sessions.Session.IsGameOver);
+            boardView.Synchronize(_context.Sessions.Session.Board);
+            RefreshStableViews();
+            if (_state.IsGameOver) ShowGameOver();
+            else RestoreInteractionIfPossible();
         }
 
         private void ShowDropPreview(int column, bool showLandingGuide)
@@ -472,6 +668,9 @@ namespace NumberDrop.Presentation
         {
             return IsReady &&
                 !_state.IsAnimating &&
+                !_state.IsStartMenuOpen &&
+                !_state.IsContinuePromptOpen &&
+                !_state.IsQuickHelpOpen &&
                 !_state.IsPaused &&
                 !_state.IsSettingsOpen &&
                 !_state.IsRestartConfirmationOpen &&
@@ -480,7 +679,12 @@ namespace NumberDrop.Presentation
 
         private bool CanShowActiveTile()
         {
-            return IsReady && !_state.IsAnimating && !_state.IsGameOver;
+            return IsReady &&
+                !_state.IsAnimating &&
+                !_state.IsGameOver &&
+                !_state.IsStartMenuOpen &&
+                !_state.IsContinuePromptOpen &&
+                !_state.IsQuickHelpOpen;
         }
 
         private void RefreshStableViews()
@@ -531,6 +735,9 @@ namespace NumberDrop.Presentation
 
         private void HideAllOverlays()
         {
+            if (startMenuView != null) startMenuView.Hide();
+            if (continueGameView != null) continueGameView.Hide();
+            if (quickHelpView != null) quickHelpView.Hide();
             if (pauseView != null) pauseView.Hide();
             if (restartView != null) restartView.Hide();
             if (gameOverView != null) gameOverView.Hide();
@@ -541,6 +748,7 @@ namespace NumberDrop.Presentation
         {
             if (!IsReady || !paused) return;
             _context.Saves.FlushPending();
+            if (_state.IsStartMenuOpen || _state.IsContinuePromptOpen || _state.IsQuickHelpOpen || _state.IsGameOver) return;
             CancelAndResynchronize();
             Pause();
         }
@@ -549,6 +757,7 @@ namespace NumberDrop.Presentation
         {
             if (!IsReady || focused) return;
             _context.Saves.FlushPending();
+            if (_state.IsStartMenuOpen || _state.IsContinuePromptOpen || _state.IsQuickHelpOpen || _state.IsGameOver) return;
             CancelAndResynchronize();
             Pause();
         }

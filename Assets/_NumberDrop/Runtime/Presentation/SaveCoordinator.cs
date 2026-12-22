@@ -8,6 +8,7 @@ namespace NumberDrop.Presentation
         private readonly GameSaveRepository _repository;
         private readonly SessionCoordinator _sessions;
         private readonly TimeSpan _debounce;
+        private readonly bool _useDifficultySlots;
         private DateTime _lastRequestedAtUtc = DateTime.MinValue;
         private bool _savePending;
         private bool _disposed;
@@ -15,12 +16,14 @@ namespace NumberDrop.Presentation
         public SaveCoordinator(
             GameSaveRepository repository,
             SessionCoordinator sessions,
-            TimeSpan debounce)
+            TimeSpan debounce,
+            bool useDifficultySlots = false)
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));
             _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
             if (debounce < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(debounce));
             _debounce = debounce;
+            _useDifficultySlots = useDifficultySlots;
             _sessions.SessionChanged += HandleSessionChanged;
         }
 
@@ -73,7 +76,9 @@ namespace NumberDrop.Presentation
         private bool PersistCurrentSession()
         {
             SaveAttemptCount++;
-            bool saved = _repository.Save(_sessions.Session);
+            bool saved = _useDifficultySlots
+                ? _repository.SaveForDifficulty(_sessions.Session)
+                : _repository.Save(_sessions.Session);
             _savePending = !saved;
             return saved;
         }

@@ -66,7 +66,7 @@ namespace NumberDrop.Infrastructure
             GameDifficulty difficulty;
             if (!TryGetDifficulty(out difficulty))
             {
-                error = "Default difficulty must be Normal or Hard.";
+                error = "Default difficulty must be Easy, Normal, or Hard.";
                 return false;
             }
 

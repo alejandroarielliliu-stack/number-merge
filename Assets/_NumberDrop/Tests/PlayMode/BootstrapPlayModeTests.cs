@@ -23,6 +23,7 @@ namespace NumberDrop.Tests.PlayMode
             _storageRoot = Path.Combine(Path.GetTempPath(), "NumberDropPlayMode", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_storageRoot);
             GameBootstrapper.StorageRootOverrideForTests = _storageRoot;
+            GamePresentationController.SuppressStartMenuForTests = true;
             SceneManager.LoadScene("Boot", LoadSceneMode.Single);
 
             int remainingFrames = 120;
@@ -44,6 +45,7 @@ namespace NumberDrop.Tests.PlayMode
             GameBootstrapper bootstrapper = GameBootstrapper.Instance;
             if (bootstrapper != null) UnityEngine.Object.Destroy(bootstrapper.gameObject);
             yield return null;
+            GamePresentationController.SuppressStartMenuForTests = false;
             GameBootstrapper.StorageRootOverrideForTests = null;
             if (Directory.Exists(_storageRoot)) Directory.Delete(_storageRoot, true);
         }

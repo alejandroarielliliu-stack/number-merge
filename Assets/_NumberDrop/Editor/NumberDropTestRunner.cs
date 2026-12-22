@@ -68,16 +68,22 @@ namespace NumberDrop.Editor
 
             if (!callbacks.Finished)
             {
-                throw new InvalidOperationException("[NumberDropTestRunner] EditMode test run did not finish.");
+                Debug.LogError("[NumberDropTestRunner] EditMode test run did not finish.");
+                EditorApplication.Exit(1);
+                return;
             }
 
             if (callbacks.FailCount > 0 || callbacks.PassCount == 0)
             {
-                throw new InvalidOperationException(
+                Debug.LogError(
                     "[NumberDropTestRunner] EditMode tests failed: " +
                     callbacks.FailCount + " failed, " +
                     callbacks.PassCount + " passed. See " + fullReportPath);
+                EditorApplication.Exit(1);
+                return;
             }
+
+            EditorApplication.Exit(0);
         }
 
         private sealed class SyncCallbacks : ICallbacks

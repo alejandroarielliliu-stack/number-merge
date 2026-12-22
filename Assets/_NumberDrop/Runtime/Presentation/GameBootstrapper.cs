@@ -99,32 +99,27 @@ namespace NumberDrop.Presentation
             DifficultySelectionService difficulty = new DifficultySelectionService(settingsService);
 
             IWeekProvider weekProvider = new SystemWeekProvider();
-            NewGameCommand newGameCommand = new NewGameCommand(new SystemSeedProvider(), weekProvider);
+            IDayProvider dayProvider = new SystemDayProvider();
+            NewGameCommand newGameCommand = new NewGameCommand(new SystemSeedProvider(), weekProvider, dayProvider);
             SaveFileValidator validator = new SaveFileValidator(serializer, SaveMigrationRegistry.CreateDefault());
             GameSaveRepository gameRepository = new GameSaveRepository(
                 storage,
                 serializer,
                 validator,
                 corruptHandler,
-                new LoadGameCommand(weekProvider),
+                new LoadGameCommand(weekProvider, dayProvider),
                 clock,
                 logError);
 
-            GameLoadResult loaded = gameRepository.TryLoad();
-            GameSession session;
-            if (loaded.Success)
-            {
-                session = loaded.Session;
-            }
-            else
-            {
-                GameDifficulty selected;
-                if (!settings.TryGetDifficulty(out selected)) selected = GameDifficulty.Normal;
-                session = newGameCommand.Execute(selected);
-            }
+            GameDifficulty selected;
+            if (!settings.TryGetDifficulty(out selected)) selected = GameDifficulty.Normal;
+            GameLoadResult loaded = gameRepository.TryLoadForDifficulty(selected);
+            GameSession session = loaded.Success
+                ? loaded.Session
+                : newGameCommand.Execute(selected);
 
-            SessionCoordinator sessions = new SessionCoordinator(session, newGameCommand);
-            SaveCoordinator saves = new SaveCoordinator(gameRepository, sessions, TimeSpan.FromMilliseconds(500));
+            SessionCoordinator sessions = new SessionCoordinator(session, newGameCommand, gameRepository);
+            SaveCoordinator saves = new SaveCoordinator(gameRepository, sessions, TimeSpan.FromMilliseconds(500), true);
             Context = new GameRuntimeContext(
                 gameConfig,
                 settingsService,

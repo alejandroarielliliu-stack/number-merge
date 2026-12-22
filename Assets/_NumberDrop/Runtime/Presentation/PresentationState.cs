@@ -5,6 +5,9 @@ namespace NumberDrop.Presentation
     public sealed class PresentationState
     {
         public bool IsAnimating { get; private set; }
+        public bool IsStartMenuOpen { get; private set; }
+        public bool IsContinuePromptOpen { get; private set; }
+        public bool IsQuickHelpOpen { get; private set; }
         public bool IsPaused { get; private set; }
         public bool IsGameOver { get; private set; }
         public bool IsRestartConfirmationOpen { get; private set; }
@@ -12,7 +15,16 @@ namespace NumberDrop.Presentation
 
         public bool HasBlockingOverlay
         {
-            get { return IsPaused || IsGameOver || IsRestartConfirmationOpen || IsSettingsOpen; }
+            get
+            {
+                return IsStartMenuOpen ||
+                       IsContinuePromptOpen ||
+                       IsQuickHelpOpen ||
+                       IsPaused ||
+                       IsGameOver ||
+                       IsRestartConfirmationOpen ||
+                       IsSettingsOpen;
+            }
         }
 
         public bool CanAcceptBoardInput
@@ -21,6 +33,9 @@ namespace NumberDrop.Presentation
         }
 
         public void SetAnimating(bool value) { IsAnimating = value; }
+        public void SetStartMenu(bool value) { IsStartMenuOpen = value; }
+        public void SetContinuePrompt(bool value) { IsContinuePromptOpen = value; }
+        public void SetQuickHelp(bool value) { IsQuickHelpOpen = value; }
         public void SetPaused(bool value) { IsPaused = value; }
         public void SetGameOver(bool value) { IsGameOver = value; }
         public void SetRestartConfirmation(bool value) { IsRestartConfirmationOpen = value; }
@@ -29,6 +44,9 @@ namespace NumberDrop.Presentation
         public void ResetForSession(bool gameOver)
         {
             IsAnimating = false;
+            IsStartMenuOpen = false;
+            IsContinuePromptOpen = false;
+            IsQuickHelpOpen = false;
             IsPaused = false;
             IsRestartConfirmationOpen = false;
             IsSettingsOpen = false;

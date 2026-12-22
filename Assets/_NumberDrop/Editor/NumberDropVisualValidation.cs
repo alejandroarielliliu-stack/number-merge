@@ -32,12 +32,16 @@ namespace NumberDrop.Editor
             BoardView board = FindSingle<BoardView>(scene);
             NextTileView nextTile = FindSingle<NextTileView>(scene);
             DropPreviewView preview = FindSingle<DropPreviewView>(scene);
+            StartMenuView startMenu = FindSingle<StartMenuView>(scene);
+            ContinueGameView continueModal = FindSingle<ContinueGameView>(scene);
+            QuickHelpView quickHelp = FindSingle<QuickHelpView>(scene);
             PauseView pause = FindSingle<PauseView>(scene);
             RestartConfirmationView restart = FindSingle<RestartConfirmationView>(scene);
             SettingsView settings = FindSingle<SettingsView>(scene);
             GameOverView gameOver = FindSingle<GameOverView>(scene);
-            if (canvas == null || camera == null || board == null || nextTile == null || pause == null || restart == null ||
-                settings == null || gameOver == null)
+            if (canvas == null || camera == null || board == null || nextTile == null ||
+                startMenu == null || continueModal == null || quickHelp == null ||
+                pause == null || restart == null || settings == null || gameOver == null)
                 throw new InvalidOperationException("The generated Game scene is incomplete; run Build or Repair Project first.");
 
             Directory.CreateDirectory(Path.GetFullPath(OutputFolder));
@@ -52,6 +56,9 @@ namespace NumberDrop.Editor
                 canvas.planeDistance = 1f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 nextTile.Show(new TileValue(8), new TileValue(4));
+                startMenu.Hide();
+                continueModal.Hide();
+                quickHelp.Hide();
                 pause.Hide();
                 restart.Hide();
                 settings.Hide();
@@ -125,11 +132,15 @@ namespace NumberDrop.Editor
             BoardView board = FindSingle<BoardView>(scene);
             NextTileView nextTile = FindSingle<NextTileView>(scene);
             DropPreviewView preview = FindSingle<DropPreviewView>(scene);
+            StartMenuView startMenu = FindSingle<StartMenuView>(scene);
+            ContinueGameView continueModal = FindSingle<ContinueGameView>(scene);
+            QuickHelpView quickHelp = FindSingle<QuickHelpView>(scene);
             PauseView pause = FindSingle<PauseView>(scene);
             RestartConfirmationView restart = FindSingle<RestartConfirmationView>(scene);
             SettingsView settings = FindSingle<SettingsView>(scene);
             GameOverView gameOver = FindSingle<GameOverView>(scene);
             if (canvas == null || camera == null || board == null || nextTile == null || preview == null ||
+                startMenu == null || continueModal == null || quickHelp == null ||
                 pause == null || restart == null || settings == null || gameOver == null)
                 throw new InvalidOperationException("The generated Game scene is incomplete; run Build or Repair Project first.");
 
@@ -144,6 +155,9 @@ namespace NumberDrop.Editor
                 canvas.worldCamera = camera;
                 canvas.planeDistance = 1f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
+                startMenu.Hide();
+                continueModal.Hide();
+                quickHelp.Hide();
                 pause.Hide();
                 restart.Hide();
                 settings.Hide();
@@ -165,6 +179,29 @@ namespace NumberDrop.Editor
                         preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(16));
                     });
                 preview.Hide();
+
+                // Capture Start Menu in all 3 difficulties + Quick Help + Continue Modal over saved high-value board
+                PopulateContinueSampleBoard(board);
+                board.SetDangerState(false, true);
+                nextTile.Show(new TileValue(16), new TileValue(4));
+
+                startMenu.ShowForDifficulty(GameDifficulty.Easy);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Easy.png");
+
+                startMenu.ShowForDifficulty(GameDifficulty.Normal);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Medium.png");
+
+                startMenu.ShowForDifficulty(GameDifficulty.Hard);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Hard.png");
+
+                quickHelp.Show();
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_QuickHelp.png");
+                quickHelp.Hide();
+                startMenu.Hide();
+
+                continueModal.Show();
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_ContinueModal.png");
+                continueModal.Hide();
             }
             finally
             {
@@ -259,6 +296,32 @@ namespace NumberDrop.Editor
             sample.PlaceTile(new TileState(id++, new TileValue(2), new BoardPosition(5, 4)));
             board.Synchronize(sample);
             board.SetDangerState(true, true);
+        }
+
+        private static void PopulateContinueSampleBoard(BoardView board)
+        {
+            BoardState sample = new BoardState();
+            long id = 400;
+            int[,] grid =
+            {
+                { 0, 0, 0, 0, 0 },
+                { 0, 0, 8, 64, 0 },
+                { 0, 32, 16, 512, 128 },
+                { 2, 64, 32, 64, 1024 },
+                { 128, 2048, 256, 4096, 2048 },
+                { 64, 128, 512, 256, 16 }
+            };
+            for (int row = 0; row < sample.Rows; row++)
+            {
+                for (int column = 0; column < sample.Columns; column++)
+                {
+                    if (grid[row, column] > 0)
+                    {
+                        sample.PlaceTile(new TileState(id++, new TileValue(grid[row, column]), new BoardPosition(row, column)));
+                    }
+                }
+            }
+            board.Synchronize(sample);
         }
 
         private static void PopulateMergeBoard(BoardView board, bool cascade)

@@ -232,7 +232,7 @@ namespace NumberDrop.Tests.EditMode
         {
             BoardState board = new BoardState();
             board.PlaceTile(Tile(1, 16, 5, 0));
-            board.PlaceTile(Tile(2, 8, 4, 1));
+            board.PlaceTile(Tile(2, 8, 5, 1));
             board.PlaceTile(Tile(3, 16, 5, 2));
             GameSession session = CustomSession(board, 8, 2, 4L);
 
@@ -402,16 +402,91 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void Generator_UsesExactProgressionThresholds()
+        public void Generator_UsesExactProgressionThresholdsPerDifficulty()
         {
             TileGenerator generator = new TileGenerator();
 
+            // Easy: starts at 16, unlocks 32 at 256, 64 at 1024, 128 at 8192
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Easy, 2).Number, Is.EqualTo(new BigInteger(16)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Easy, 255).Number, Is.EqualTo(new BigInteger(16)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Easy, 256).Number, Is.EqualTo(new BigInteger(32)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Easy, 1024).Number, Is.EqualTo(new BigInteger(64)));
+
+            // Medium (Normal): starts at 32, unlocks 64 at 128, 128 at 512, 256 at 4096
             Assert.That(generator.GetMaximumValue(127).Number, Is.EqualTo(new BigInteger(32)));
             Assert.That(generator.GetMaximumValue(128).Number, Is.EqualTo(new BigInteger(64)));
             Assert.That(generator.GetMaximumValue(511).Number, Is.EqualTo(new BigInteger(64)));
             Assert.That(generator.GetMaximumValue(512).Number, Is.EqualTo(new BigInteger(128)));
             Assert.That(generator.GetMaximumValue(4095).Number, Is.EqualTo(new BigInteger(128)));
             Assert.That(generator.GetMaximumValue(4096).Number, Is.EqualTo(new BigInteger(256)));
+
+            // Hard: starts at 64 (2..64 with {20,24,22,18,11,5}), unlocks 128 at 256, 256 at 1024
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Hard, 2).Number, Is.EqualTo(new BigInteger(64)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Hard, 255).Number, Is.EqualTo(new BigInteger(64)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Hard, 256).Number, Is.EqualTo(new BigInteger(128)));
+            Assert.That(generator.GetMaximumValue(GameDifficulty.Hard, 1024).Number, Is.EqualTo(new BigInteger(256)));
+        }
+
+        [Test]
+        public void Generator_HardSpawnsUpTo64FromTurnOne_AndEasyCapsAt16()
+        {
+            TileGenerator generator = new TileGenerator();
+            SeededRandomSource hardRng = new SeededRandomSource(4242UL, GameSession.DefaultStream);
+            SeededRandomSource easyRng = new SeededRandomSource(4242UL, GameSession.DefaultStream);
+
+            BigInteger hardMaxSeen = BigInteger.Zero;
+            BigInteger easyMaxSeen = BigInteger.Zero;
+            for (int i = 0; i < 400; i++)
+            {
+                TileValue h = generator.Generate(GameDifficulty.Hard, 2, hardRng);
+                TileValue e = generator.Generate(GameDifficulty.Easy, 2, easyRng);
+                if (h.Number > hardMaxSeen) hardMaxSeen = h.Number;
+                if (e.Number > easyMaxSeen) easyMaxSeen = e.Number;
+            }
+
+            Assert.That(hardMaxSeen, Is.EqualTo(new BigInteger(64)));
+            Assert.That(easyMaxSeen, Is.EqualTo(new BigInteger(16)));
+        }
+
+        [Test]
+        public void Records_DailyScorePersistsAndResetsOnDayRolloverWithoutResettingWeeklyOrGlobal()
+        {
+            MutableWeekProvider week = new MutableWeekProvider(Week);
+            MutableDayProvider day = new MutableDayProvider("2026-07-22");
+            BoardState board = new BoardState();
+            board.PlaceTile(Tile(1, 16, 5, 0));
+            board.PlaceTile(Tile(2, 8, 5, 1));
+            board.PlaceTile(Tile(3, 16, 5, 2));
+            GameSession session = GameSession.CreateCustom(
+                new GameRules(difficulty: GameDifficulty.Hard),
+                board,
+                8,
+                2,
+                new SeededRandomSource(777UL, GameSession.DefaultStream),
+                BigInteger.Zero,
+                4L,
+                false,
+                new PlayerRecords(Week, "2026-07-22"),
+                week,
+                day);
+
+            Assert.That(session.Drop(1).Accepted, Is.True);
+            Assert.That(session.Records.DailyScore, Is.EqualTo(new BigInteger(96)));
+            Assert.That(session.Records.WeeklyScore, Is.EqualTo(new BigInteger(96)));
+            Assert.That(session.Records.GlobalScore, Is.EqualTo(new BigInteger(96)));
+            Assert.That(session.Records.DayId, Is.EqualTo("2026-07-22"));
+
+            SerializableGameState saved = new SaveGameCommand().Execute(session);
+            GameSession sameDay = new LoadGameCommand(week, day).Execute(saved);
+            Assert.That(sameDay.Records.DailyScore, Is.EqualTo(new BigInteger(96)));
+            Assert.That(sameDay.Records.DayId, Is.EqualTo("2026-07-22"));
+
+            day.Value = "2026-07-23";
+            GameSession nextDay = new LoadGameCommand(week, day).Execute(saved);
+            Assert.That(nextDay.Records.DayId, Is.EqualTo("2026-07-23"));
+            Assert.That(nextDay.Records.DailyScore, Is.EqualTo(BigInteger.Zero));
+            Assert.That(nextDay.Records.WeeklyScore, Is.EqualTo(new BigInteger(96)));
+            Assert.That(nextDay.Records.GlobalScore, Is.EqualTo(new BigInteger(96)));
         }
 
         [Test]
@@ -633,7 +708,7 @@ namespace NumberDrop.Tests.EditMode
         {
             BoardState board = new BoardState();
             board.PlaceTile(Tile(1, 16, 5, 0));
-            board.PlaceTile(Tile(2, 8, 4, 1));
+            board.PlaceTile(Tile(2, 8, 5, 1));
             board.PlaceTile(Tile(3, 16, 5, 2));
             GameSession session = CustomSession(board, 8, 2, 4L);
 
@@ -879,6 +954,21 @@ namespace NumberDrop.Tests.EditMode
             public string Value { get; set; }
 
             public string GetCurrentWeekId()
+            {
+                return Value;
+            }
+        }
+
+        private sealed class MutableDayProvider : IDayProvider
+        {
+            public MutableDayProvider(string value)
+            {
+                Value = value;
+            }
+
+            public string Value { get; set; }
+
+            public string GetCurrentDayId()
             {
                 return Value;
             }

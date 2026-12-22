@@ -30,6 +30,8 @@ namespace NumberDrop.Domain
         public string GlobalScore;
         public string WeeklyScore;
         public string WeekId;
+        public string DailyScore;
+        public string DayId;
         public string HighestTile;
         public long AcceptedTurns;
         public long MergeGroups;

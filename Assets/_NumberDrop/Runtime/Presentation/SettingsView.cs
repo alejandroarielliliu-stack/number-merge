@@ -25,8 +25,9 @@ namespace NumberDrop.Presentation
 
         public void SetDifficulty(GameDifficulty value)
         {
-            if (difficultyLabel != null)
-                difficultyLabel.text = "PRÓXIMA: " + (value == GameDifficulty.Hard ? "DIFÍCIL" : "NORMAL");
+            if (difficultyLabel == null) return;
+            string name = value == GameDifficulty.Easy ? "FÁCIL" : (value == GameDifficulty.Hard ? "DIFÍCIL" : "MEDIO");
+            difficultyLabel.text = "PRÓXIMA: " + name;
         }
 
         public void SetStatus(UserSettings settings)

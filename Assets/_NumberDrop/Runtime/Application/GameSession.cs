@@ -13,6 +13,7 @@ namespace NumberDrop.Application
         public const int DefaultUndoUsesPerGame = GameRules.MaximumUndoUses;
 
         private readonly IWeekProvider _weekProvider;
+        private readonly IDayProvider _dayProvider;
         private readonly TileGenerator _tileGenerator;
         private readonly GravityResolver _gravityResolver;
         private readonly ScoreCalculator _scoreCalculator;
@@ -31,6 +32,7 @@ namespace NumberDrop.Application
             bool gameOver,
             PlayerRecords records,
             IWeekProvider weekProvider,
+            IDayProvider dayProvider,
             IEnumerable<PlayableSnapshot> undoHistory,
             int undoUsesRemaining = DefaultUndoUsesPerGame)
         {
@@ -39,6 +41,7 @@ namespace NumberDrop.Application
             _random = random ?? throw new ArgumentNullException(nameof(random));
             Records = records ?? throw new ArgumentNullException(nameof(records));
             _weekProvider = weekProvider ?? throw new ArgumentNullException(nameof(weekProvider));
+            _dayProvider = dayProvider ?? new SystemDayProvider();
             _tileGenerator = new TileGenerator();
             _gravityResolver = new GravityResolver();
             _scoreCalculator = new ScoreCalculator();
@@ -61,6 +64,7 @@ namespace NumberDrop.Application
         public BigInteger Score { get; private set; }
         public long NextTileId { get; private set; }
         public bool IsGameOver { get; private set; }
+        public bool HasInProgressGame { get { return !IsGameOver && (Board.Count > 0 || Score > BigInteger.Zero); } }
         public int UndoUsesRemaining { get; private set; }
         public int UndoCount { get { return UndoUsesRemaining > 0 ? _undoHistory.Count : 0; } }
         public bool CanUndo { get { return UndoUsesRemaining > 0 && _undoHistory.Count > 0; } }
@@ -75,7 +79,8 @@ namespace NumberDrop.Application
             GameRules rules,
             ulong seed,
             ulong stream,
-            IWeekProvider weekProvider)
+            IWeekProvider weekProvider,
+            IDayProvider dayProvider = null)
         {
             if (rules == null)
             {
@@ -87,9 +92,40 @@ namespace NumberDrop.Application
                 throw new ArgumentNullException(nameof(weekProvider));
             }
 
+            IDayProvider resolvedDayProvider = dayProvider ?? new SystemDayProvider();
+            PlayerRecords records = new PlayerRecords(
+                weekProvider.GetCurrentWeekId(),
+                resolvedDayProvider.GetCurrentDayId());
+            return CreateNewWithRecords(rules, seed, stream, records, weekProvider, resolvedDayProvider);
+        }
+
+        public static GameSession CreateNewWithRecords(
+            GameRules rules,
+            ulong seed,
+            ulong stream,
+            PlayerRecords preservedRecords,
+            IWeekProvider weekProvider,
+            IDayProvider dayProvider = null)
+        {
+            if (rules == null)
+            {
+                throw new ArgumentNullException(nameof(rules));
+            }
+
+            if (weekProvider == null)
+            {
+                throw new ArgumentNullException(nameof(weekProvider));
+            }
+
+            IDayProvider resolvedDayProvider = dayProvider ?? new SystemDayProvider();
+            PlayerRecords records = preservedRecords == null
+                ? new PlayerRecords(weekProvider.GetCurrentWeekId(), resolvedDayProvider.GetCurrentDayId())
+                : preservedRecords.Clone();
+            records.EnsureCurrentWeek(weekProvider.GetCurrentWeekId());
+            records.EnsureCurrentDay(resolvedDayProvider.GetCurrentDayId());
+
             SeededRandomSource random = new SeededRandomSource(seed, stream);
             TileGenerator generator = new TileGenerator();
-            PlayerRecords records = new PlayerRecords(weekProvider.GetCurrentWeekId());
             TileValue initialHighest = records.GetGeneratorHighest();
             TileValue current = generator.Generate(rules.Difficulty, initialHighest, random);
             TileValue next = generator.Generate(rules.Difficulty, initialHighest, random);
@@ -105,6 +141,7 @@ namespace NumberDrop.Application
                 false,
                 records,
                 weekProvider,
+                resolvedDayProvider,
                 Array.Empty<PlayableSnapshot>());
         }
 
@@ -115,13 +152,6 @@ namespace NumberDrop.Application
         /// </summary>
         public GameSession ForkForAnalysis()
         {
-            PlayerRecords records = new PlayerRecords(
-                Records.GlobalScore,
-                Records.WeeklyScore,
-                Records.WeekId,
-                Records.HighestTile,
-                Records.AcceptedTurns,
-                Records.MergeGroups);
             return new GameSession(
                 Rules,
                 Board.Clone(),
@@ -131,8 +161,9 @@ namespace NumberDrop.Application
                 Score,
                 NextTileId,
                 IsGameOver,
-                records,
+                Records.Clone(),
                 _weekProvider,
+                _dayProvider,
                 Array.Empty<PlayableSnapshot>(),
                 UndoUsesRemaining);
         }
@@ -147,7 +178,8 @@ namespace NumberDrop.Application
             long nextTileId,
             bool gameOver,
             PlayerRecords records,
-            IWeekProvider weekProvider)
+            IWeekProvider weekProvider,
+            IDayProvider dayProvider = null)
         {
             ValidatePlayable(board, score, nextTileId, rules);
             return new GameSession(
@@ -161,6 +193,7 @@ namespace NumberDrop.Application
                 gameOver,
                 records,
                 weekProvider,
+                dayProvider,
                 Array.Empty<PlayableSnapshot>());
         }
 
@@ -251,7 +284,8 @@ namespace NumberDrop.Application
                 Score,
                 boardHighest,
                 mergeGroups,
-                _weekProvider.GetCurrentWeekId());
+                _weekProvider.GetCurrentWeekId(),
+                _dayProvider.GetCurrentDayId());
 
             Current = Next;
             Next = _tileGenerator.Generate(Rules.Difficulty, Records.GetGeneratorHighest(), _random);
@@ -285,12 +319,14 @@ namespace NumberDrop.Application
             }
             RestorePlayable(snapshot);
             Records.EnsureCurrentWeek(_weekProvider.GetCurrentWeekId());
+            Records.EnsureCurrentDay(_dayProvider.GetCurrentDayId());
             return true;
         }
 
         public void Restart()
         {
             Records.EnsureCurrentWeek(_weekProvider.GetCurrentWeekId());
+            Records.EnsureCurrentDay(_dayProvider.GetCurrentDayId());
             Board = new BoardState(Rules.Rows, Rules.Columns);
             Score = BigInteger.Zero;
             NextTileId = 1L;
@@ -304,6 +340,7 @@ namespace NumberDrop.Application
         internal SerializableGameState CaptureSerializableState()
         {
             Records.EnsureCurrentWeek(_weekProvider.GetCurrentWeekId());
+            Records.EnsureCurrentDay(_dayProvider.GetCurrentDayId());
             return new SerializableGameState
             {
                 Version = SerializableGameState.CurrentVersion,
@@ -322,6 +359,8 @@ namespace NumberDrop.Application
                     GlobalScore = ToInvariant(Records.GlobalScore),
                     WeeklyScore = ToInvariant(Records.WeeklyScore),
                     WeekId = Records.WeekId,
+                    DailyScore = ToInvariant(Records.DailyScore),
+                    DayId = Records.DayId,
                     HighestTile = ToInvariant(Records.HighestTile),
                     AcceptedTurns = Records.AcceptedTurns,
                     MergeGroups = Records.MergeGroups
@@ -331,7 +370,8 @@ namespace NumberDrop.Application
 
         internal static GameSession RestoreSerializableState(
             SerializableGameState state,
-            IWeekProvider weekProvider)
+            IWeekProvider weekProvider,
+            IDayProvider dayProvider = null)
         {
             if (state == null)
             {
@@ -342,6 +382,8 @@ namespace NumberDrop.Application
             {
                 throw new ArgumentNullException(nameof(weekProvider));
             }
+
+            IDayProvider resolvedDayProvider = dayProvider ?? new SystemDayProvider();
 
             if (state.Version != SerializableGameState.CurrentVersion)
             {
@@ -380,20 +422,31 @@ namespace NumberDrop.Application
                 throw new InvalidOperationException("Saved records are missing.");
             }
 
+            BigInteger dailyScore = string.IsNullOrWhiteSpace(state.Records.DailyScore)
+                ? BigInteger.Zero
+                : ParseNonNegative(state.Records.DailyScore, "daily score");
+            string dayId = string.IsNullOrWhiteSpace(state.Records.DayId)
+                ? resolvedDayProvider.GetCurrentDayId()
+                : state.Records.DayId;
+
             PlayerRecords records = new PlayerRecords(
                 ParseNonNegative(state.Records.GlobalScore, "global score"),
                 ParseNonNegative(state.Records.WeeklyScore, "weekly score"),
                 state.Records.WeekId,
+                dailyScore,
+                dayId,
                 ParseNonNegative(state.Records.HighestTile, "highest tile"),
                 state.Records.AcceptedTurns,
                 state.Records.MergeGroups);
             if (records.WeeklyScore > records.GlobalScore ||
+                records.DailyScore > records.GlobalScore ||
                 (records.HighestTile > BigInteger.Zero && !IsPowerOfTwo(records.HighestTile)))
             {
                 throw new InvalidOperationException("Saved historical records are inconsistent.");
             }
 
             records.EnsureCurrentWeek(weekProvider.GetCurrentWeekId());
+            records.EnsureCurrentDay(resolvedDayProvider.GetCurrentDayId());
 
             if (state.UndoHistory == null)
                 throw new InvalidOperationException("Saved undo history is missing.");
@@ -420,6 +473,7 @@ namespace NumberDrop.Application
                 playable.GameOver,
                 records,
                 weekProvider,
+                resolvedDayProvider,
                 undoHistory,
                 state.UndoUsesRemaining);
         }

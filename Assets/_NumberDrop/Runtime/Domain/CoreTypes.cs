@@ -7,7 +7,8 @@ namespace NumberDrop.Domain
     public enum GameDifficulty
     {
         Normal = 0,
-        Hard = 1
+        Hard = 1,
+        Easy = 2
     }
 
     public enum MergeMode

@@ -147,13 +147,35 @@ namespace NumberDrop.Domain
 
     public sealed class TileGenerator
     {
+        private static readonly int[] EasyWeights = { 45, 32, 16, 7 };
         private static readonly int[] NormalWeights = { 38, 30, 18, 10, 4 };
-        private static readonly int[] HardWeights = { 25, 27, 23, 17, 8 };
+        private static readonly int[] HardWeights = { 20, 24, 22, 18, 11, 5 };
 
         public TileValue GetMaximumValue(TileValue historicalHighest)
         {
-            BigInteger maximum = new BigInteger(32);
-            BigInteger unlockAt = new BigInteger(128);
+            return GetMaximumValue(GameDifficulty.Normal, historicalHighest);
+        }
+
+        public TileValue GetMaximumValue(GameDifficulty difficulty, TileValue historicalHighest)
+        {
+            BigInteger maximum;
+            BigInteger unlockAt;
+            switch (difficulty)
+            {
+                case GameDifficulty.Easy:
+                    maximum = new BigInteger(16);
+                    unlockAt = new BigInteger(256);
+                    break;
+                case GameDifficulty.Hard:
+                    maximum = new BigInteger(64);
+                    unlockAt = new BigInteger(256);
+                    break;
+                default:
+                    maximum = new BigInteger(32);
+                    unlockAt = new BigInteger(128);
+                    break;
+            }
+
             BigInteger growth = new BigInteger(4);
 
             while (historicalHighest.Number >= unlockAt)
@@ -176,8 +198,20 @@ namespace NumberDrop.Domain
                 throw new ArgumentNullException(nameof(random));
             }
 
-            TileValue maximum = GetMaximumValue(historicalHighest);
-            int[] baseWeights = difficulty == GameDifficulty.Hard ? HardWeights : NormalWeights;
+            TileValue maximum = GetMaximumValue(difficulty, historicalHighest);
+            int[] baseWeights;
+            switch (difficulty)
+            {
+                case GameDifficulty.Easy:
+                    baseWeights = EasyWeights;
+                    break;
+                case GameDifficulty.Hard:
+                    baseWeights = HardWeights;
+                    break;
+                default:
+                    baseWeights = NormalWeights;
+                    break;
+            }
             List<TileValue> values = new List<TileValue>();
             BigInteger value = new BigInteger(2);
 

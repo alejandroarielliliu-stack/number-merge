@@ -430,6 +430,102 @@ namespace NumberDrop.Tests.Infrastructure
             Assert.That(Directory.GetFiles(_root, "*.corrupt.*.json").Length, Is.EqualTo(1));
         }
 
+        [Test]
+        public void Repository_IsolatesPerDifficultySlotsAndRecords()
+        {
+            GameSaveRepository repository = CreateRepository();
+
+            GameSession easy = GameSession.CreateNew(
+                new GameRules(difficulty: GameDifficulty.Easy),
+                1111UL,
+                GameSession.DefaultStream,
+                _week,
+                new FixedDayProvider("2026-07-22"));
+            Assert.That(easy.Drop(0).Accepted, Is.True);
+            Assert.That(easy.Undo(), Is.True);
+            Assert.That(easy.Drop(1).Accepted, Is.True);
+            Assert.That(repository.SaveForDifficulty(easy), Is.True);
+
+            GameSession hard = GameSession.CreateNew(
+                new GameRules(difficulty: GameDifficulty.Hard),
+                2222UL,
+                GameSession.DefaultStream,
+                _week,
+                new FixedDayProvider("2026-07-22"));
+            Assert.That(hard.Drop(2).Accepted, Is.True);
+            Assert.That(hard.Drop(3).Accepted, Is.True);
+            Assert.That(repository.SaveForDifficulty(hard), Is.True);
+
+            GameSession easyLoaded;
+            GameSession hardLoaded;
+            GameSession normalLoaded;
+            Assert.That(repository.TryGetResumableSession(GameDifficulty.Easy, out easyLoaded), Is.True);
+            Assert.That(repository.TryGetResumableSession(GameDifficulty.Hard, out hardLoaded), Is.True);
+            Assert.That(repository.TryGetResumableSession(GameDifficulty.Normal, out normalLoaded), Is.False);
+
+            Assert.That(easyLoaded.Rules.Difficulty, Is.EqualTo(GameDifficulty.Easy));
+            Assert.That(easyLoaded.UndoUsesRemaining, Is.Zero);
+            Assert.That(easyLoaded.Board.Count, Is.EqualTo(easy.Board.Count));
+
+            Assert.That(hardLoaded.Rules.Difficulty, Is.EqualTo(GameDifficulty.Hard));
+            Assert.That(hardLoaded.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(hardLoaded.Board.Count, Is.EqualTo(hard.Board.Count));
+        }
+
+        [Test]
+        public void Repository_FallsBackToLegacySingleSlotOnlyForMatchingDifficulty()
+        {
+            GameSaveRepository repository = CreateRepository();
+            GameSession legacyNormal = CreateSession();
+            Assert.That(legacyNormal.Drop(2).Accepted, Is.True);
+            Assert.That(repository.Save(legacyNormal), Is.True);
+
+            GameLoadResult normalResult = repository.TryLoadForDifficulty(GameDifficulty.Normal);
+            GameLoadResult hardResult = repository.TryLoadForDifficulty(GameDifficulty.Hard);
+
+            Assert.That(normalResult.Success, Is.True);
+            Assert.That(normalResult.Session.Rules.Difficulty, Is.EqualTo(GameDifficulty.Normal));
+            Assert.That(normalResult.Session.Board.Count, Is.EqualTo(1));
+            Assert.That(hardResult.Success, Is.False);
+        }
+
+        [Test]
+        public void Repository_LoadsLegacySaveMissingDailyScoreAndDayIdCleanly()
+        {
+            GameSaveRepository repository = CreateRepository();
+            GameSession session = CreateSession();
+            Assert.That(session.Drop(0).Accepted, Is.True);
+            SerializableGameState state = Capture(session);
+            state.Records.DailyScore = null;
+            state.Records.DayId = null;
+
+            SaveFileEnvelope envelope = SaveFileEnvelope.Create(state, _clock.UtcNow, _serializer);
+            File.WriteAllText(
+                Path.Combine(_root, GameSaveRepository.GetMainFileName(GameDifficulty.Normal)),
+                _serializer.Serialize(envelope, true));
+
+            GameLoadResult loaded = repository.TryLoadForDifficulty(GameDifficulty.Normal);
+            Assert.That(loaded.Success, Is.True);
+            Assert.That(loaded.Session.Records.DailyScore, Is.EqualTo(BigInteger.Zero));
+            Assert.That(loaded.Session.Records.DayId, Is.Not.Null.And.Not.Empty);
+        }
+
+        [Test]
+        public void SettingsRepository_PersistsAllThreeDifficulties()
+        {
+            SettingsRepository repository = CreateSettingsRepository();
+            foreach (GameDifficulty expected in new[] { GameDifficulty.Easy, GameDifficulty.Normal, GameDifficulty.Hard })
+            {
+                UserSettings settings = UserSettings.CreateDefault();
+                settings.DefaultDifficulty = expected.ToString();
+                repository.Save(settings);
+
+                GameDifficulty actual;
+                Assert.That(repository.LoadOrDefault().TryGetDifficulty(out actual), Is.True);
+                Assert.That(actual, Is.EqualTo(expected));
+            }
+        }
+
         private GameSession RestoreWithRecords(string global, string weekly)
         {
             SerializableGameState state = Capture(CreateSession());
@@ -527,6 +623,13 @@ namespace NumberDrop.Tests.Infrastructure
             private readonly string _weekId;
             public FixedWeekProvider(string weekId) { _weekId = weekId; }
             public string GetCurrentWeekId() { return _weekId; }
+        }
+
+        private sealed class FixedDayProvider : IDayProvider
+        {
+            private readonly string _dayId;
+            public FixedDayProvider(string dayId) { _dayId = dayId; }
+            public string GetCurrentDayId() { return _dayId; }
         }
 
         private sealed class RecordingFrameRateApplier : IFrameRateApplier
