@@ -11,8 +11,8 @@ namespace NumberDrop.Config
         [SerializeField] private int rows = GameRules.DefaultRows;
         [SerializeField] private MergeMode mergeMode = MergeMode.Adjacent;
         [SerializeField] private Vector2 tileVisualSize = new Vector2(72f, 72f);
-        [SerializeField] private Vector2 tileSpacing = new Vector2(2.5f, 2.5f);
-        [SerializeField] private Vector4 boardMargins = new Vector4(7.5f, 7.5f, 7.5f, 7.5f);
+        [SerializeField] private Vector2 tileSpacing = new Vector2(3.4f, 3.4f);
+        [SerializeField] private Vector4 boardMargins = new Vector4(8.0f, 8.0f, 8.0f, 8.0f);
 
         public int Columns { get { return columns; } }
         public int Rows { get { return rows; } }
@@ -27,15 +27,15 @@ namespace NumberDrop.Config
             rows = GameRules.DefaultRows;
             mergeMode = MergeMode.Adjacent;
             tileVisualSize = new Vector2(72f, 72f);
-            tileSpacing = new Vector2(2.5f, 2.5f);
-            boardMargins = new Vector4(7.5f, 7.5f, 7.5f, 7.5f);
+            tileSpacing = new Vector2(3.4f, 3.4f);
+            boardMargins = new Vector4(8.0f, 8.0f, 8.0f, 8.0f);
         }
 
         public void ApplyVisualDefaults()
         {
             tileVisualSize = new Vector2(72f, 72f);
-            tileSpacing = new Vector2(2.5f, 2.5f);
-            boardMargins = new Vector4(7.5f, 7.5f, 7.5f, 7.5f);
+            tileSpacing = new Vector2(3.4f, 3.4f);
+            boardMargins = new Vector4(8.0f, 8.0f, 8.0f, 8.0f);
         }
 
         public void SetDimensions(int newColumns, int newRows)

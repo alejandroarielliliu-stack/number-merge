@@ -227,8 +227,10 @@ namespace NumberDrop.Presentation
             }
             foreach (KeyValuePair<long, TileView> entry in _tiles)
             {
-                if (entry.Value != null)
-                    entry.Value.SetPrestigeHighlighted(ShouldHighlightTile(entry.Value.Value.Number, maxValue));
+                if (entry.Value == null) continue;
+                bool highlighted = ShouldHighlightTile(entry.Value.Value.Number, maxValue);
+                entry.Value.SetPrestigeHighlighted(highlighted);
+                if (highlighted) entry.Value.transform.SetAsLastSibling();
             }
         }
 
@@ -365,8 +367,8 @@ namespace NumberDrop.Presentation
                 }
             }
 
-            float innerWidth = _layout.ContentSize.x + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.x + config.BoardMargins.z - 8f));
-            float innerHeight = _layout.ContentSize.y + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.y + config.BoardMargins.w - 8f));
+            float innerWidth = _layout.ContentSize.x + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.x + config.BoardMargins.z - 9.2f));
+            float innerHeight = _layout.ContentSize.y + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.y + config.BoardMargins.w - 9.2f));
 
             if (columnShades != null)
             {

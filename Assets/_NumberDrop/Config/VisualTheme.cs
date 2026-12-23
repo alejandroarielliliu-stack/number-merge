@@ -91,7 +91,7 @@ namespace NumberDrop.Config
             surfaceElevated = Hex("1F1D24", 0.99f);
             surfaceOutline = Hex("3B3C40", 0.78f);
             boardFill = Hex("1B1C20");
-            boardBorder = Hex("3B3C40");
+            boardBorder = Hex("393A3E");
             cellFill = Hex("FFFFFF", 0.03f);
             accent = Hex("29A443");
             accentSecondary = Hex("FFC501");
@@ -123,9 +123,9 @@ namespace NumberDrop.Config
                 Entry("64", Hex("FFB37A")),
                 Entry("128", Hex("598DE0")),
                 Entry("256", Hex("A88164")),
-                Entry("512", Hex("00DA9F")),
+                Entry("512", Hex("00DDA8")),
                 Entry("1024", Hex("8888F6")),
-                Entry("2048", Hex("72FCFC")),
+                Entry("2048", Hex("7DF5FF")),
                 Entry("4096", Hex("8290AA")),
                 Entry("8192", Hex("FF79AB")),
                 Entry("16384", Hex("6BD274"))

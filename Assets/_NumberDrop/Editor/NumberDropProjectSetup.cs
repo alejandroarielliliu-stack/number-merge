@@ -431,11 +431,11 @@ namespace NumberDrop.Editor
             const int w = 4;
             const int h = 64;
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color red = new Color(0.36f, 0.11f, 0.13f, 1f);
+            Color red = new Color(0.32f, 0.10f, 0.13f, 1f);
             for (int y = 0; y < h; y++)
             {
                 float t = y / (float)(h - 1); // 0 = bottom, 1 = top
-                float a = Mathf.Pow(t, 1.55f) * 0.48f;
+                float a = Mathf.Pow(t, 1.65f) * 0.36f;
                 Color c = new Color(red.r, red.g, red.b, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
@@ -554,18 +554,18 @@ namespace NumberDrop.Editor
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Vector2 center = new Vector2(32f, 32f);
             const float ringR = 17.5f;
-            const float halfStroke = 4.4f;
-            // Reference orientation: clockwise circular arrow with bold arrowhead on the LEFT (~168 deg) pointing UP-RIGHT,
-            // and a clean opening right underneath the arrowhead (~196..252 deg).
-            float headAngle = 166f * Mathf.Deg2Rad;
+            const float halfStroke = 4.2f;
+            // Exact reference orientation: counter-clockwise arc from 226 deg -> 270 -> 0 -> 90 -> 178 deg,
+            // with the bold arrowhead at 178 deg (9 o'clock) pointing straight DOWN and open gap at 182..226 deg.
+            float headAngle = 178f * Mathf.Deg2Rad;
             Vector2 headBase = center + new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle)) * ringR;
-            Vector2 tangent = new Vector2(Mathf.Sin(headAngle), -Mathf.Cos(headAngle)); // clockwise -> up-right at 166 deg
+            Vector2 tangentCcw = new Vector2(-Mathf.Sin(headAngle), Mathf.Cos(headAngle)); // points straight down at 180 deg!
             Vector2 radial = new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle));
-            Vector2 triA = headBase + tangent * 12.2f;
-            Vector2 triB = headBase - tangent * 3.8f + radial * 9.8f;
-            Vector2 triC = headBase - tangent * 3.8f - radial * 9.8f;
-            float gapStart = 166f;
-            float gapEnd = 242f;
+            Vector2 triA = headBase + tangentCcw * 11.5f;
+            Vector2 triB = headBase - tangentCcw * 3.0f + radial * 9.5f;
+            Vector2 triC = headBase - tangentCcw * 3.0f - radial * 9.5f;
+            float gapStart = 178f;
+            float gapEnd = 226f;
             Vector2 capEnd = center + new Vector2(Mathf.Cos(gapEnd * Mathf.Deg2Rad), Mathf.Sin(gapEnd * Mathf.Deg2Rad)) * ringR;
             for (int y = 0; y < size; y++)
             {
@@ -585,7 +585,7 @@ namespace NumberDrop.Editor
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }
-            report.Add("Generated reference-aligned bold clockwise restart arrow icon sprite.");
+            report.Add("Generated exact counter-clockwise reference restart arrow icon sprite.");
             return SaveGeneratedSprite(IconRestartSpritePath, tex, size);
         }
 
@@ -593,16 +593,17 @@ namespace NumberDrop.Editor
         {
             const int size = 64;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            const float halfStroke = 4.6f;
-            Vector2 arcCenter = new Vector2(36.5f, 28.5f);
-            const float arcR = 12.0f;
-            Vector2 topStart = new Vector2(20f, 40.5f);
-            Vector2 topEnd = new Vector2(36.5f, 40.5f);
-            Vector2 botStart = new Vector2(22f, 16.5f);
-            Vector2 botEnd = new Vector2(36.5f, 16.5f);
-            Vector2 triA = new Vector2(9.5f, 40.5f);
-            Vector2 triB = new Vector2(25.5f, 52.5f);
-            Vector2 triC = new Vector2(25.5f, 28.5f);
+            // Sleek reference U-turn arrow with crisp open inner loop
+            const float halfStroke = 3.0f;
+            Vector2 arcCenter = new Vector2(38.5f, 30.0f);
+            const float arcR = 12.5f;
+            Vector2 topStart = new Vector2(18.5f, 42.5f);
+            Vector2 topEnd = new Vector2(38.5f, 42.5f);
+            Vector2 botStart = new Vector2(18.5f, 17.5f);
+            Vector2 botEnd = new Vector2(38.5f, 17.5f);
+            Vector2 headTip = new Vector2(11.0f, 42.5f);
+            Vector2 headTop = new Vector2(22.0f, 52.5f);
+            Vector2 headBot = new Vector2(22.0f, 32.5f);
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -613,13 +614,15 @@ namespace NumberDrop.Editor
                     float dArc = 99f;
                     if (p.x >= arcCenter.x)
                         dArc = Mathf.Abs(Vector2.Distance(p, arcCenter) - arcR) - halfStroke;
-                    float dTri = TriangleEdgeDistance(p, triA, triB, triC) - 0.6f;
-                    float d = Mathf.Min(Mathf.Min(dTop, dBot), Mathf.Min(dArc, dTri));
+                    float dHead = Mathf.Min(
+                        DistanceToSegment(p, headTip, headTop),
+                        DistanceToSegment(p, headTip, headBot)) - halfStroke;
+                    float d = Mathf.Min(Mathf.Min(dTop, dBot), Mathf.Min(dArc, dHead));
                     float a = Mathf.Clamp01(0.75f - d);
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }
-            report.Add("Generated bold curved U-turn undo arrow icon sprite.");
+            report.Add("Generated sleek reference U-turn undo arrow icon sprite.");
             return SaveGeneratedSprite(IconUndoSpritePath, tex, size);
         }
 
@@ -777,8 +780,8 @@ namespace NumberDrop.Editor
         private static Sprite EnsureTilePrestigeBorderSprite(List<string> report)
         {
             const int size = VisualTheme.TileSpriteSizePixels;
-            const float radius = VisualTheme.TileCornerRadiusPixels;
-            const float border = 3.7f;
+            const float radius = VisualTheme.TileCornerRadiusPixels + 2f;
+            const float border = 5.4f;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             for (int y = 0; y < size; y++)
             {
@@ -1006,7 +1009,11 @@ namespace NumberDrop.Editor
             RemoveDirectChild(root, "TopEdge", report);
 
             GameObject borderObj = EnsureChild(root, "PrestigeBorder", true, report);
-            StretchToParent(borderObj.GetComponent<RectTransform>());
+            RectTransform borderRect = borderObj.GetComponent<RectTransform>();
+            borderRect.anchorMin = Vector2.zero;
+            borderRect.anchorMax = Vector2.one;
+            borderRect.offsetMin = new Vector2(-2.6f, -2.6f);
+            borderRect.offsetMax = new Vector2(2.6f, 2.6f);
             Image borderImage = EnsureSingleComponent<Image>(borderObj, report);
             borderImage.sprite = _tilePrestigeBorderSprite;
             borderImage.type = Image.Type.Sliced;
@@ -1016,16 +1023,21 @@ namespace NumberDrop.Editor
             borderObj.SetActive(false);
 
             GameObject labelObject = EnsureChild(root, "ValueLabel", true, report);
-            StretchToParent(labelObject.GetComponent<RectTransform>());
+            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+            labelRect.anchorMin = new Vector2(-0.08f, 0f);
+            labelRect.anchorMax = new Vector2(1.08f, 1f);
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            labelRect.localScale = new Vector3(0.84f, 1f, 1f);
             labelObject.transform.SetAsLastSibling();
-            TMP_Text label = EnsureText(labelObject, "2", 38f, TextAlignmentOptions.Center, theme.PrimaryText);
+            TMP_Text label = EnsureText(labelObject, "2", 44f, TextAlignmentOptions.Center, theme.PrimaryText);
             if (theme.DigitFont != null) label.font = theme.DigitFont;
             label.fontStyle = FontStyles.Normal;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 14f;
-            label.fontSizeMax = 38f;
-            label.characterSpacing = -3.2f;
-            label.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
+            label.fontSizeMin = 15f;
+            label.fontSizeMax = 44f;
+            label.characterSpacing = -2.0f;
+            label.margin = new Vector4(4.5f, 2f, 4.5f, 2f);
             TileView tile = EnsureSingleComponent<TileView>(root, report);
             tile.Configure(rect, image, label, group, borderImage);
             PrefabUtility.SaveAsPrefabAsset(root, TilePrefabPath);
@@ -1102,13 +1114,13 @@ namespace NumberDrop.Editor
             GameObject gameRoot = EnsureChild(safeArea, "GameRoot", true, report);
             StretchToParent(gameRoot.GetComponent<RectTransform>());
             GameObject headerRoot = EnsureChild(gameRoot, "HeaderRoot", true, report);
-            SetAnchors(headerRoot, new Vector2(0.035f, 0.778f), new Vector2(0.965f, 0.958f), Vector2.zero, Vector2.zero);
+            SetAnchors(headerRoot, new Vector2(0.025f, 0.780f), new Vector2(0.975f, 0.958f), Vector2.zero, Vector2.zero);
             GameObject nextRoot = EnsureChild(gameRoot, "NextTileRoot", true, report);
-            SetAnchors(nextRoot, new Vector2(0.780f, 0.802f), new Vector2(0.916f, 0.866f), Vector2.zero, Vector2.zero);
+            SetAnchors(nextRoot, new Vector2(0.784f, 0.809f), new Vector2(0.897f, 0.862f), Vector2.zero, Vector2.zero);
             GameObject stagingRoot = EnsureChild(gameRoot, "DropStagingArea", true, report);
-            SetAnchors(stagingRoot, new Vector2(0.048f, 0.6461f), new Vector2(0.952f, 0.7255f), Vector2.zero, Vector2.zero);
+            SetAnchors(stagingRoot, new Vector2(0.0524f, 0.6442f), new Vector2(0.9476f, 0.7210f), Vector2.zero, Vector2.zero);
             GameObject boardRoot = EnsureChild(gameRoot, "BoardRoot", true, report);
-            SetAnchors(boardRoot, new Vector2(0.048f, 0.148f), new Vector2(0.952f, 0.6460f), Vector2.zero, Vector2.zero);
+            SetAnchors(boardRoot, new Vector2(0.0524f, 0.1490f), new Vector2(0.9476f, 0.6440f), Vector2.zero, Vector2.zero);
             GameObject controlsRoot = EnsureChild(gameRoot, "ControlsRoot", true, report);
             SetAnchors(controlsRoot, new Vector2(0.14f, 0.060f), new Vector2(0.86f, 0.120f), Vector2.zero, Vector2.zero);
             GameObject overlayRoot = EnsureChild(safeArea, "OverlayRoot", true, report);
@@ -1219,7 +1231,7 @@ namespace NumberDrop.Editor
             }
 
             GameObject scorePanel = EnsureChild(root, "ScorePanel", true, null);
-            SetAnchors(scorePanel, new Vector2(0.200f, 0.628f), new Vector2(0.480f, 0.922f), Vector2.zero, Vector2.zero);
+            SetAnchors(scorePanel, new Vector2(0.223f, 0.624f), new Vector2(0.477f, 0.902f), Vector2.zero, Vector2.zero);
             Image scoreSurface = EnsureSingleComponent<Image>(scorePanel, null);
             scoreSurface.sprite = rounded;
             scoreSurface.type = Image.Type.Sliced;
@@ -1255,14 +1267,14 @@ namespace NumberDrop.Editor
             // Embossed dark crown + slender flanking dashes sitting right on top of the HOY box (exact reference silhouette)
             Color emblemDark = new Color(0.055f, 0.059f, 0.067f, 0.99f);
             GameObject crownEmblem = EnsureChild(root, "HoyCrownEmblem", true, null);
-            SetAnchors(crownEmblem, new Vector2(0.548f, 0.910f), new Vector2(0.772f, 1.045f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownEmblem, new Vector2(0.555f, 0.892f), new Vector2(0.745f, 1.005f), Vector2.zero, Vector2.zero);
             GameObject crownDashL = EnsureChild(crownEmblem, "DashLeft", true, null);
-            SetAnchors(crownDashL, new Vector2(0.02f, 0.22f), new Vector2(0.28f, 0.35f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownDashL, new Vector2(0.02f, 0.20f), new Vector2(0.28f, 0.33f), Vector2.zero, Vector2.zero);
             Image dashLImg = EnsureSingleComponent<Image>(crownDashL, null);
             dashLImg.sprite = rounded; dashLImg.type = Image.Type.Sliced; dashLImg.pixelsPerUnitMultiplier = 6f;
             dashLImg.color = emblemDark; dashLImg.raycastTarget = false;
             GameObject crownDashR = EnsureChild(crownEmblem, "DashRight", true, null);
-            SetAnchors(crownDashR, new Vector2(0.72f, 0.22f), new Vector2(0.98f, 0.35f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownDashR, new Vector2(0.72f, 0.20f), new Vector2(0.98f, 0.33f), Vector2.zero, Vector2.zero);
             Image dashRImg = EnsureSingleComponent<Image>(crownDashR, null);
             dashRImg.sprite = rounded; dashRImg.type = Image.Type.Sliced; dashRImg.pixelsPerUnitMultiplier = 6f;
             dashRImg.color = emblemDark; dashRImg.raycastTarget = false;
@@ -1275,7 +1287,7 @@ namespace NumberDrop.Editor
             crownTopImg.raycastTarget = false;
 
             GameObject weeklyPanel = EnsureChild(root, "WeeklyScorePanel", true, null);
-            SetAnchors(weeklyPanel, new Vector2(0.520f, 0.628f), new Vector2(0.800f, 0.922f), Vector2.zero, Vector2.zero);
+            SetAnchors(weeklyPanel, new Vector2(0.523f, 0.624f), new Vector2(0.777f, 0.902f), Vector2.zero, Vector2.zero);
             Image weeklySurface = EnsureSingleComponent<Image>(weeklyPanel, null);
             weeklySurface.sprite = rounded;
             weeklySurface.type = Image.Type.Sliced;
@@ -1324,7 +1336,7 @@ namespace NumberDrop.Editor
             RemoveDirectChild(root, "DropTitle", null);
             GameObject tile = EnsureChild(root, "CurrentTile", true, null);
             SetAnchors(tile, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(52f, 52f);
+            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(50f, 50f);
             Image image = EnsureSingleComponent<Image>(tile, null);
             image.sprite = tileSprite;
             image.type = Image.Type.Sliced;
@@ -1346,13 +1358,14 @@ namespace NumberDrop.Editor
             borderImage.raycastTarget = false;
             borderObj.SetActive(false);
 
-            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", 26f, TextAlignmentOptions.Center,
-                Vector2.zero, Vector2.one, Color.white);
+            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", 30f, TextAlignmentOptions.Center,
+                new Vector2(-0.08f, 0f), new Vector2(1.08f, 1f), Color.white);
             if (theme != null && theme.DigitFont != null) label.font = theme.DigitFont;
+            label.rectTransform.localScale = new Vector3(0.84f, 1f, 1f);
             label.fontStyle = FontStyles.Normal;
-            label.enableAutoSizing = true; label.fontSizeMin = 12f; label.fontSizeMax = 26f;
-            label.characterSpacing = -2.8f;
-            label.margin = new Vector4(2.5f, 1.5f, 2.5f, 1.5f);
+            label.enableAutoSizing = true; label.fontSizeMin = 12f; label.fontSizeMax = 30f;
+            label.characterSpacing = -2.0f;
+            label.margin = new Vector4(3f, 1.5f, 3f, 1.5f);
             label.transform.SetAsLastSibling();
             RemoveDirectChild(root, "FollowingValue", null);
             NextTileView view = EnsureSingleComponent<NextTileView>(root, null);
@@ -1407,8 +1420,8 @@ namespace NumberDrop.Editor
             RectTransform interiorRect = boardInterior.GetComponent<RectTransform>();
             interiorRect.anchorMin = Vector2.zero;
             interiorRect.anchorMax = Vector2.one;
-            interiorRect.offsetMin = new Vector2(4f, 4f);
-            interiorRect.offsetMax = new Vector2(-4f, -4f);
+            interiorRect.offsetMin = new Vector2(4.6f, 4.6f);
+            interiorRect.offsetMax = new Vector2(-4.6f, -4.6f);
             Image interiorImage = EnsureSingleComponent<Image>(boardInterior, report);
             interiorImage.sprite = rounded;
             interiorImage.type = Image.Type.Sliced;
@@ -1516,18 +1529,19 @@ namespace NumberDrop.Editor
                 ghostObject,
                 "ValueLabel",
                 "2",
-                38f,
+                44f,
                 TextAlignmentOptions.Center,
-                Vector2.zero,
-                Vector2.one,
+                new Vector2(-0.08f, 0f),
+                new Vector2(1.08f, 1f),
                 new Color(1f, 1f, 1f, 0.94f));
             if (gameConfig.VisualTheme.DigitFont != null) ghostLabel.font = gameConfig.VisualTheme.DigitFont;
+            ghostLabel.rectTransform.localScale = new Vector3(0.84f, 1f, 1f);
             ghostLabel.fontStyle = FontStyles.Normal;
             ghostLabel.enableAutoSizing = true;
-            ghostLabel.fontSizeMin = 14f;
-            ghostLabel.fontSizeMax = 38f;
-            ghostLabel.characterSpacing = -3.2f;
-            ghostLabel.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
+            ghostLabel.fontSizeMin = 15f;
+            ghostLabel.fontSizeMax = 44f;
+            ghostLabel.characterSpacing = -2.0f;
+            ghostLabel.margin = new Vector4(4.5f, 2f, 4.5f, 2f);
 
             GameObject previewObject = EnsureChild(stagingRoot, "DropPreview", true, report);
             Image previewImage = EnsureSingleComponent<Image>(previewObject, report);
@@ -1551,13 +1565,14 @@ namespace NumberDrop.Editor
             previewBorder.raycastTarget = false;
             previewBorderObj.SetActive(false);
 
-            TMP_Text previewLabel = CreatePositionedText(previewObject, "ValueLabel", "2", 38f,
-                TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Color.white);
+            TMP_Text previewLabel = CreatePositionedText(previewObject, "ValueLabel", "2", 44f,
+                TextAlignmentOptions.Center, new Vector2(-0.08f, 0f), new Vector2(1.08f, 1f), Color.white);
             if (gameConfig.VisualTheme.DigitFont != null) previewLabel.font = gameConfig.VisualTheme.DigitFont;
+            previewLabel.rectTransform.localScale = new Vector3(0.84f, 1f, 1f);
             previewLabel.fontStyle = FontStyles.Normal;
-            previewLabel.enableAutoSizing = true; previewLabel.fontSizeMin = 14f; previewLabel.fontSizeMax = 38f;
-            previewLabel.characterSpacing = -3.2f;
-            previewLabel.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
+            previewLabel.enableAutoSizing = true; previewLabel.fontSizeMin = 15f; previewLabel.fontSizeMax = 44f;
+            previewLabel.characterSpacing = -2.0f;
+            previewLabel.margin = new Vector4(4.5f, 2f, 4.5f, 2f);
             previewLabel.transform.SetAsLastSibling();
             preview.Configure(previewObject.GetComponent<RectTransform>(), previewImage, previewLabel, catalog, previewBorder);
             preview.ConfigureSelection(glowRect, glowImage);
@@ -1707,21 +1722,21 @@ namespace NumberDrop.Editor
             GameObject header = root.transform.parent.Find("HeaderRoot").gameObject;
             undo = CreateIconButton(header, "UndoButton", "", _undoCircleSprite != null ? _undoCircleSprite : circle, theme,
                 new Color(0.996f, 0.749f, 0.204f, 1f), Color.white,
-                new Vector2(0.044f, 0.125f), new Vector2(0.206f, 0.505f), 28f);
+                new Vector2(0.066f, 0.163f), new Vector2(0.199f, 0.489f), 28f);
             ColorBlock undoColors = undo.colors;
             undoColors.disabledColor = Color.white;
             undo.colors = undoColors;
-            ConfigureSpriteIcon(undo.gameObject, _iconUndoSprite, Color.white, 0.66f);
+            ConfigureSpriteIcon(undo.gameObject, _iconUndoSprite, Color.white, 0.68f);
 
             restart = CreateIconButton(header, "RestartButton", "", circle, theme,
                 new Color(0.059f, 0.063f, 0.071f, 0.99f), theme.PrimaryText,
-                new Vector2(0.848f, 0.585f), new Vector2(1.000f, 0.960f), 28f);
-            ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.62f);
+                new Vector2(0.865f, 0.607f), new Vector2(1.000f, 0.944f), 28f);
+            ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.64f);
 
             pause = CreateIconButton(header, "PauseButton", "", circle, theme,
                 new Color(0.059f, 0.063f, 0.071f, 0.99f), theme.PrimaryText,
-                new Vector2(0.000f, 0.585f), new Vector2(0.152f, 0.960f), 28f);
-            ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.52f);
+                new Vector2(0.000f, 0.607f), new Vector2(0.135f, 0.944f), 28f);
+            ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.50f);
 
             GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);
             RectTransform badgeRect = badge.GetComponent<RectTransform>();
@@ -1822,7 +1837,7 @@ namespace NumberDrop.Editor
 
             // Phase 1 rain layer positioned cleanly over the 5x6 board
             GameObject rainRootObj = EnsureChild(gameOverObject, "GameOverSquareRain", true, null);
-            SetAnchors(rainRootObj, new Vector2(0.048f, 0.148f), new Vector2(0.952f, 0.646f), Vector2.zero, Vector2.zero);
+            SetAnchors(rainRootObj, new Vector2(0.0524f, 0.1490f), new Vector2(0.9476f, 0.6440f), Vector2.zero, Vector2.zero);
             Image[] rainPool = new Image[22];
             for (int i = 0; i < rainPool.Length; i++)
             {

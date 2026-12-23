@@ -16,5 +16,5 @@ MonoBehaviour:
   rows: 6
   mergeMode: 0
   tileVisualSize: {x: 72, y: 72}
-  tileSpacing: {x: 2.5, y: 2.5}
-  boardMargins: {x: 7.5, y: 7.5, z: 7.5, w: 7.5}
+  tileSpacing: {x: 3.4, y: 3.4}
+  boardMargins: {x: 8, y: 8, z: 8, w: 8}
