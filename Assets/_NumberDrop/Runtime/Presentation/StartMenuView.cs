@@ -32,6 +32,7 @@ namespace NumberDrop.Presentation
 
         [Header("Animated Mascot")]
         [SerializeField] private RectTransform mascotRoot;
+        [SerializeField] private ProceduralMascotGraphic proceduralMascot;
         [SerializeField] private Image mascotEasyImage;
         [SerializeField] private Image mascotMediumImage;
         [SerializeField] private Image mascotHardImage;
@@ -85,6 +86,22 @@ namespace NumberDrop.Presentation
             mediumLabel = medium;
             hardLabel = hard;
             labelStepHeight = Mathf.Max(32f, stepHeight);
+        }
+
+        public void ConfigureProceduralMascot(
+            RectTransform root,
+            ProceduralMascotGraphic graphic)
+        {
+            mascotRoot = root;
+            proceduralMascot = graphic;
+            mascotEasyImage = null;
+            mascotMediumImage = null;
+            mascotHardImage = null;
+            if (mascotRoot != null)
+            {
+                _mascotBasePos = mascotRoot.anchoredPosition;
+                _hasMascotBasePos = true;
+            }
         }
 
         public void ConfigureMascotSprites(
@@ -201,6 +218,18 @@ namespace NumberDrop.Presentation
             ApplyVisualState(_visualT);
         }
 
+        public void SetPreviewNormalized(float normalized)
+        {
+            float clamped = Mathf.Clamp01(normalized);
+            _visualT = clamped;
+            _targetT = clamped;
+            _selectedDifficulty = NormalizedToDifficulty(clamped);
+            _lastTickedDifficulty = _selectedDifficulty;
+            _isDragging = false;
+            SyncSliderHandle(clamped);
+            ApplyVisualState(clamped);
+        }
+
         internal void NotifyPointerDown()
         {
             _isDragging = true;
@@ -302,7 +331,14 @@ namespace NumberDrop.Presentation
                 hardLabel.color = c;
             }
 
-            // Crisp SDF vector mascot crossfade between Easy / Medium / Hard
+            // Live real-time SDF procedural vector mascot driven continuously by t (0=Easy, 0.5=Medium, 1=Hard)
+            if (proceduralMascot != null)
+            {
+                proceduralMascot.SetMorphState(t, accent);
+                return;
+            }
+
+            // Crisp SDF vector mascot crossfade between Easy / Medium / Hard (legacy fallback)
             if (mascotEasyImage != null || mascotMediumImage != null || mascotHardImage != null)
             {
                 float easyAlpha = Mathf.Clamp01(1f - t * 2.4f);

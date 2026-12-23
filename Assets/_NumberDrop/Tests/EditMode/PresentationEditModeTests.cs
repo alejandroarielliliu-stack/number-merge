@@ -733,6 +733,54 @@ namespace NumberDrop.Tests.EditMode
             Assert.AreEqual(before, value);
         }
 
+        [Test]
+        public void StartMenuView_ProceduralMascot_ContinuousMorphUpdatesSmoothly()
+        {
+            GameObject root = new GameObject("StartMenuMorphTestRoot", typeof(RectTransform), typeof(CanvasGroup));
+            GameObject mascotRoot = new GameObject("MascotRoot", typeof(RectTransform));
+            mascotRoot.transform.SetParent(root.transform, false);
+            GameObject mascotVec = new GameObject("MascotVector", typeof(RectTransform), typeof(CanvasRenderer));
+            mascotVec.transform.SetParent(mascotRoot.transform, false);
+            try
+            {
+                ProceduralMascotGraphic graphic = mascotVec.AddComponent<ProceduralMascotGraphic>();
+                StartMenuView menu = root.AddComponent<StartMenuView>();
+                menu.ConfigureOverlay(root.GetComponent<CanvasGroup>(), null, 0f);
+                menu.ConfigureProceduralMascot(mascotRoot.GetComponent<RectTransform>(), graphic);
+
+                float[] samples = { 0f, 0.25f, 0.5f, 0.75f, 1f };
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    menu.SetPreviewNormalized(samples[i]);
+                    Assert.That(graphic.MorphT, Is.EqualTo(samples[i]).Within(0.0001f));
+                    Color expected = StartMenuView.EvaluateDifficultyColor(samples[i]);
+                    Assert.That(graphic.color.r, Is.EqualTo(expected.r).Within(0.002f));
+                    Assert.That(graphic.color.g, Is.EqualTo(expected.g).Within(0.002f));
+                    Assert.That(graphic.color.b, Is.EqualTo(expected.b).Within(0.002f));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void PresentationState_SettingsOverStartMenu_BlocksBoardAndKeepsStartMenuActive()
+        {
+            PresentationState state = new PresentationState();
+            state.SetStartMenu(true);
+            state.SetSettings(true);
+            Assert.IsTrue(state.IsStartMenuOpen);
+            Assert.IsTrue(state.IsSettingsOpen);
+            Assert.IsFalse(state.CanAcceptBoardInput);
+
+            state.SetSettings(false);
+            Assert.IsTrue(state.IsStartMenuOpen);
+            Assert.IsFalse(state.IsSettingsOpen);
+            Assert.IsFalse(state.CanAcceptBoardInput);
+        }
+
         private static BoardLayout CreateLayout()
         {
             BoardLayout layout = new BoardLayout();

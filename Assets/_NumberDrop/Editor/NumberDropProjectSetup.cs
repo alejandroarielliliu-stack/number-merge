@@ -48,9 +48,8 @@ namespace NumberDrop.Editor
         public const string TilePrestigeBorderSpritePath = "Assets/_NumberDrop/Art/Generated/TilePrestigeBorder.png";
         public const string UndoCircleSpritePath = "Assets/_NumberDrop/Art/Generated/UndoButtonCircle.png";
         public const string MenuHeaderBackdropSpritePath = "Assets/_NumberDrop/Art/Generated/MenuHeaderBackdrop.png";
-        public const string MascotEasySpritePath = "Assets/_NumberDrop/Art/Generated/MascotEasy.png";
-        public const string MascotMediumSpritePath = "Assets/_NumberDrop/Art/Generated/MascotMedium.png";
-        public const string MascotHardSpritePath = "Assets/_NumberDrop/Art/Generated/MascotHard.png";
+        public const string MascotMaterialPath = "Assets/_NumberDrop/Art/Materials/MascotVectorSDF.mat";
+        public const string MascotShaderName = "NumberDrop/MascotVectorSDF";
         public const string AppIconPath = "Assets/_NumberDrop/Art/Icons/AppIcon.png";
         public const string AppIconAdaptiveBgPath = "Assets/_NumberDrop/Art/Icons/AppIconAdaptiveBg.png";
         public const string AppIconAdaptiveFgPath = "Assets/_NumberDrop/Art/Icons/AppIconAdaptiveFg.png";
@@ -77,9 +76,7 @@ namespace NumberDrop.Editor
         private static Sprite _tilePrestigeBorderSprite;
         private static Sprite _undoCircleSprite;
         private static Sprite _menuHeaderBackdropSprite;
-        private static Sprite _mascotEasySprite;
-        private static Sprite _mascotMediumSprite;
-        private static Sprite _mascotHardSprite;
+        private static Material _mascotMaterial;
         private static TMP_FontAsset _cleanBodyFont;
 
         private static bool _suppressDialogs;
@@ -111,9 +108,7 @@ namespace NumberDrop.Editor
             _tilePrestigeBorderSprite = EnsureTilePrestigeBorderSprite(report);
             _undoCircleSprite = EnsureUndoCircleSprite(report);
             _menuHeaderBackdropSprite = EnsureMenuHeaderBackdropSprite(report);
-            _mascotEasySprite = EnsureMascotSprite(MascotEasySpritePath, 0, report);
-            _mascotMediumSprite = EnsureMascotSprite(MascotMediumSpritePath, 1, report);
-            _mascotHardSprite = EnsureMascotSprite(MascotHardSpritePath, 2, report);
+            _mascotMaterial = EnsureMascotMaterial(report);
             _cleanBodyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
             EnsureAudioClips(gameConfig.Audio, report);
@@ -220,6 +215,8 @@ namespace NumberDrop.Editor
             EnsureAssetFolder("Assets/_NumberDrop/Prefabs", report);
             EnsureAssetFolder("Assets/_NumberDrop/Art/Generated", report);
             EnsureAssetFolder("Assets/_NumberDrop/Art/Icons", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Art/Materials", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Shaders", report);
             EnsureAssetFolder(FontsFolder, report);
             EnsureAssetFolder("Assets/_NumberDrop/Audio", report);
             EnsureAssetFolder(SfxFolder, report);
@@ -1362,6 +1359,7 @@ namespace NumberDrop.Editor
             GameObject canvasObject = EnsureSingleRoot(scene, "Canvas", report, true);
             Canvas canvas = EnsureSingleComponent<Canvas>(canvasObject, report);
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1;
             CanvasScaler scaler = EnsureSingleComponent<CanvasScaler>(canvasObject, report);
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(432f, 960f);
@@ -2421,20 +2419,27 @@ namespace NumberDrop.Editor
             description.characterSpacing = -0.2f;
             description.transform.SetSiblingIndex(4);
 
-            // Vector-sharp SDF Mascot emblem centered right on the sheet divide (clean up old primitive children)
+            // Real-time procedural SDF vector mascot centered right on the sheet divide (live continuous morph on drag!)
             GameObject mascotObj = EnsureChild(overlay, "MascotRoot", true, null);
             RectTransform mascotRect = mascotObj.GetComponent<RectTransform>();
-            mascotRect.anchorMin = mascotRect.anchorMax = new Vector2(0.5f, 0.630f);
-            mascotRect.sizeDelta = new Vector2(148f, 148f);
+            mascotRect.anchorMin = mascotRect.anchorMax = new Vector2(0.5f, 0.6385f);
+            mascotRect.sizeDelta = new Vector2(182f, 182f);
             mascotRect.anchoredPosition = Vector2.zero;
             mascotObj.transform.SetAsLastSibling();
-            string[] legacyMascotParts = { "LeftEar", "RightEar", "OuterHalo", "BlackRing", "Face" };
+            string[] legacyMascotParts =
+            {
+                "LeftEar", "RightEar", "OuterHalo", "BlackRing", "Face",
+                "MascotEasySprite", "MascotMediumSprite", "MascotHardSprite"
+            };
             for (int i = 0; i < legacyMascotParts.Length; i++)
                 RemoveDirectChild(mascotObj, legacyMascotParts[i], null);
 
-            Image mascotEasyImg = CreateMascotSpriteLayer(mascotObj, "MascotEasySprite", _mascotEasySprite);
-            Image mascotMedImg = CreateMascotSpriteLayer(mascotObj, "MascotMediumSprite", _mascotMediumSprite);
-            Image mascotHardImg = CreateMascotSpriteLayer(mascotObj, "MascotHardSprite", _mascotHardSprite);
+            GameObject mascotVecObj = EnsureChild(mascotObj, "MascotVector", true, null);
+            StretchToParent(mascotVecObj.GetComponent<RectTransform>());
+            ProceduralMascotGraphic mascotGraphic = EnsureSingleComponent<ProceduralMascotGraphic>(mascotVecObj, null);
+            mascotGraphic.material = _mascotMaterial;
+            mascotGraphic.raycastTarget = false;
+            mascotGraphic.SetMorphState(0.5f, StartMenuView.MediumColor);
 
             // Rolling Difficulty Label inside RectMask2D (crisp tall condensed style — no double-bold bloat!)
             GameObject labelViewport = EnsureChild(overlay, "DifficultyLabelViewport", true, null);
@@ -2551,8 +2556,35 @@ namespace NumberDrop.Editor
             startMenu.ConfigureOverlay(group, null, 0f);
             startMenu.ConfigureControls(slider, fillRect, fillImg, handleDotImg, playImg);
             startMenu.ConfigureRollingLabel(labelTrackRect, easyLbl, mediumLbl, hardLbl, labelStep);
-            startMenu.ConfigureMascotSprites(mascotRect, mascotEasyImg, mascotMedImg, mascotHardImg);
+            startMenu.ConfigureProceduralMascot(mascotRect, mascotGraphic);
             startMenu.SetDifficultyImmediate(GameDifficulty.Normal);
+        }
+
+        private static Material EnsureMascotMaterial(List<string> report)
+        {
+            Shader shader = Shader.Find(MascotShaderName);
+            if (shader == null)
+            {
+                Debug.LogError("Mascot vector shader not found: " + MascotShaderName);
+                return null;
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(MascotMaterialPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, MascotMaterialPath);
+                report.Add("Created procedural mascot SDF material at " + MascotMaterialPath + ".");
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.SetColor("_Color", Color.white);
+            mat.SetColor("_HaloColor", new Color(0.227f, 0.224f, 0.220f, 1f)); // #3A3938 exact reference halo
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static Image CreateMascotSpriteLayer(GameObject parent, string name, Sprite sprite)
@@ -3217,13 +3249,13 @@ namespace NumberDrop.Editor
             PlayerSettings.productName = "Number Drop";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.alejandroli.numberdrop");
-            PlayerSettings.bundleVersion = "0.1.5";
-            PlayerSettings.Android.bundleVersionCode = 6;
+            PlayerSettings.bundleVersion = "0.1.6";
+            PlayerSettings.Android.bundleVersionCode = 7;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             ConfigureAppIcons(report);
-            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.5 (6).");
+            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.6 (7).");
         }
 
         private static void ConfigureAppIcons(List<string> report)

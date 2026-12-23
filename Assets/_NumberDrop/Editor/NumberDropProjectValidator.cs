@@ -120,8 +120,10 @@ namespace NumberDrop.Editor
             if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.Portrait) errors.Add("Orientation is not Portrait.");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.alejandroli.numberdrop")
                 errors.Add("Android application identifier is incorrect.");
-            if (PlayerSettings.bundleVersion != "0.1.5" || PlayerSettings.Android.bundleVersionCode != 6)
-                errors.Add("Android version must be 0.1.5 (6).");
+            if (PlayerSettings.bundleVersion != "0.1.6" || PlayerSettings.Android.bundleVersionCode != 7)
+                errors.Add("Android version must be 0.1.6 (7).");
+            if (AssetDatabase.LoadAssetAtPath<Material>(NumberDropProjectSetup.MascotMaterialPath) == null)
+                errors.Add("Procedural mascot SDF material is missing at " + NumberDropProjectSetup.MascotMaterialPath);
             if (PlayerSettings.Android.minSdkVersion != AndroidSdkVersions.AndroidApiLevel26)
                 errors.Add("Android minimum API must be 26.");
             if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)

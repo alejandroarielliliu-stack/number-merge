@@ -222,11 +222,26 @@ namespace NumberDrop.Editor
                 startMenu.ShowForDifficulty(GameDifficulty.Easy);
                 Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Easy.png");
 
+                startMenu.SetPreviewNormalized(0.25f);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Morph_025.png");
+
                 startMenu.ShowForDifficulty(GameDifficulty.Normal);
                 Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Medium.png");
 
+                startMenu.SetPreviewNormalized(0.75f);
+                Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Morph_075.png");
+
                 startMenu.ShowForDifficulty(GameDifficulty.Hard);
                 Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_Hard.png");
+
+                // Verify Settings opened from Start Menu keeps Start Menu underneath (never exposes gameplay board!)
+                if (settings != null)
+                {
+                    settings.transform.SetAsLastSibling();
+                    settings.Show();
+                    Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_Menu_SettingsOpen.png");
+                    settings.Hide();
+                }
 
                 quickHelp.Show();
                 Capture(canvas, camera, board, new Vector2Int(720, 1600), OutputFolder + "/720x1600_QuickHelp.png");

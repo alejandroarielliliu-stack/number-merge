@@ -473,11 +473,15 @@ namespace NumberDrop.Presentation
             _startMenuBeforeSettings = _state.IsStartMenuOpen;
             if (_pausedBeforeSettings && pauseView != null) pauseView.Hide();
             if (_gameOverBeforeSettings && gameOverView != null) gameOverView.Hide();
-            if (_startMenuBeforeSettings && startMenuView != null) startMenuView.Hide();
+            // Keep startMenuView visible underneath SettingsOverlay so the gameplay board never leaks through.
             _state.SetSettings(true);
             _context.Sessions.SetInteractionEnabled(false);
             RefreshSettingsView();
-            settingsView.Show();
+            if (settingsView != null)
+            {
+                settingsView.transform.SetAsLastSibling();
+                settingsView.Show();
+            }
             if (uiSfx != null) uiSfx.PlayOpen();
         }
 
@@ -489,7 +493,13 @@ namespace NumberDrop.Presentation
             if (uiSfx != null) uiSfx.PlayClose();
             if (_startMenuBeforeSettings && startMenuView != null)
             {
-                startMenuView.ShowForDifficulty(_context.Difficulty.SelectedForNextGame);
+                _startMenuBeforeSettings = false;
+                _state.SetStartMenu(true);
+                if (!startMenuView.IsOpen)
+                    startMenuView.ShowForDifficulty(_context.Difficulty.SelectedForNextGame);
+                else
+                    startMenuView.SetDifficultyImmediate(_context.Difficulty.SelectedForNextGame);
+                _context.Sessions.SetInteractionEnabled(false);
                 return;
             }
             if (_pausedBeforeSettings && pauseView != null) pauseView.Show();
@@ -536,6 +546,11 @@ namespace NumberDrop.Presentation
                 ? GameDifficulty.Normal
                 : (current == GameDifficulty.Normal ? GameDifficulty.Hard : GameDifficulty.Easy);
             _context.Difficulty.SelectForNextGame(next);
+            if (_startMenuBeforeSettings && startMenuView != null)
+            {
+                startMenuView.SetDifficultyImmediate(next);
+                PreviewDifficultyBoardOnMenu(next);
+            }
             if (uiSfx != null) uiSfx.PlayOptionChanged();
             RefreshSettingsView();
         }
