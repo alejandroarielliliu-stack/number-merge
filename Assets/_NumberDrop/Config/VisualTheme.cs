@@ -48,6 +48,7 @@ namespace NumberDrop.Config
         [SerializeField] private float labelFontSize = 12f;
         [SerializeField] private float buttonFontSize = 14f;
         [SerializeField] private TMP_FontAsset primaryFont;
+        [SerializeField] private TMP_FontAsset digitFont;
         [SerializeField] private TileColorEntry[] tileColors;
 
         public Color BackgroundTop { get { return backgroundTop; } }
@@ -79,20 +80,21 @@ namespace NumberDrop.Config
         public float LabelFontSize { get { return labelFontSize; } }
         public float ButtonFontSize { get { return buttonFontSize; } }
         public TMP_FontAsset PrimaryFont { get { return primaryFont; } }
+        public TMP_FontAsset DigitFont { get { return digitFont != null ? digitFont : primaryFont; } }
         public TileColorEntry[] TileColors { get { return tileColors == null ? new TileColorEntry[0] : (TileColorEntry[])tileColors.Clone(); } }
 
         public void ApplyDefaults()
         {
-            backgroundTop = Hex("17181D");
-            backgroundBottom = Hex("131419");
-            surface = Hex("0D0E12", 0.94f);
+            backgroundTop = Hex("17181C");
+            backgroundBottom = Hex("141519");
+            surface = Hex("0F1012", 0.98f);
             surfaceElevated = Hex("1F1D24", 0.99f);
-            surfaceOutline = Hex("3D4046", 0.72f);
-            boardFill = Hex("1C1E20");
-            boardBorder = Hex("373B3E");
+            surfaceOutline = Hex("3B3C40", 0.78f);
+            boardFill = Hex("1B1C20");
+            boardBorder = Hex("3B3C40");
             cellFill = Hex("FFFFFF", 0.03f);
             accent = Hex("29A443");
-            accentSecondary = Hex("FFBC2A");
+            accentSecondary = Hex("FFC501");
             danger = Hex("DD7460");
             buttonFill = Hex("2A2B33", 0.98f);
             buttonPressed = Hex("3C3E48");
@@ -108,31 +110,37 @@ namespace NumberDrop.Config
             modalEnterDuration = 0.16f;
             titleFontSize = 24f;
             scoreFontSize = 38f;
-            tileFontSize = 31f;
+            tileFontSize = 38f;
             labelFontSize = 13f;
             buttonFontSize = 14f;
             tileColors = new[]
             {
-                Entry("2", Hex("FF847B")),
-                Entry("4", Hex("AD83F9")),
-                Entry("8", Hex("FFC000")),
-                Entry("16", Hex("7DBF60")),
-                Entry("32", Hex("5AC0FE")),
-                Entry("64", Hex("FFB672")),
-                Entry("128", Hex("558BE1")),
-                Entry("256", Hex("AD8565")),
-                Entry("512", Hex("4B63A6")),
-                Entry("1024", Hex("7A58C9")),
-                Entry("2048", Hex("F4BA2F")),
-                Entry("4096", Hex("34B297")),
-                Entry("8192", Hex("32BDD4")),
-                Entry("16384", Hex("68CE78"))
+                Entry("2", Hex("FF7777")),
+                Entry("4", Hex("A977F4")),
+                Entry("8", Hex("FFC501")),
+                Entry("16", Hex("83CA64")),
+                Entry("32", Hex("67C4FF")),
+                Entry("64", Hex("FEB274")),
+                Entry("128", Hex("527BCB")),
+                Entry("256", Hex("AE8363")),
+                Entry("512", Hex("5567B2")),
+                Entry("1024", Hex("8786FE")),
+                Entry("2048", Hex("F5B82E")),
+                Entry("4096", Hex("34B89B")),
+                Entry("8192", Hex("2FC2DA")),
+                Entry("16384", Hex("6BD274"))
             };
         }
 
         public void SetPrimaryFontIfMissing(TMP_FontAsset font)
         {
             if (primaryFont == null) primaryFont = font;
+        }
+
+        public void SetFonts(TMP_FontAsset primary, TMP_FontAsset digits)
+        {
+            if (primary != null) primaryFont = primary;
+            if (digits != null) digitFont = digits;
         }
 
         public override void CollectValidationErrors(List<string> errors)

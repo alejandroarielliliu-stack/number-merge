@@ -157,6 +157,40 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void VisualParity_TileViewEnablesPrestigeBorderOnlyAtOrAbove1024()
+        {
+            GameObject tileGo = new GameObject("TileTest", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(CanvasGroup));
+            GameObject borderGo = new GameObject("PrestigeBorder", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            borderGo.transform.SetParent(tileGo.transform, false);
+            try
+            {
+                TileView tile = tileGo.AddComponent<TileView>();
+                tile.Configure(
+                    tileGo.GetComponent<RectTransform>(),
+                    tileGo.GetComponent<UnityEngine.UI.Image>(),
+                    null,
+                    tileGo.GetComponent<CanvasGroup>(),
+                    borderGo.GetComponent<UnityEngine.UI.Image>());
+
+                tile.Bind(1, new TileValue(512), new BoardPosition(5, 0), null);
+                Assert.That(tile.HasPrestigeBorder, Is.False);
+
+                tile.Bind(2, new TileValue(1024), new BoardPosition(5, 1), null);
+                Assert.That(tile.HasPrestigeBorder, Is.True);
+
+                tile.Bind(3, new TileValue(2048), new BoardPosition(5, 2), null);
+                Assert.That(tile.HasPrestigeBorder, Is.True);
+
+                tile.ClearForPool();
+                Assert.That(tile.HasPrestigeBorder, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(tileGo);
+            }
+        }
+
+        [Test]
         public void Audio_ComboPitchFollowsAscendingPentatonicScale()
         {
             float[] expected =

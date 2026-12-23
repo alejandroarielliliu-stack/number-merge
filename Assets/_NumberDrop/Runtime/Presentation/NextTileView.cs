@@ -12,6 +12,7 @@ namespace NumberDrop.Presentation
         [SerializeField] private TMP_Text followingValueLabel;
         [SerializeField] private Image fill;
         [SerializeField] private TileVisualCatalog catalog;
+        [SerializeField] private Image prestigeBorder;
 
         private Coroutine _popRoutine;
         private string _lastDisplayed;
@@ -28,12 +29,13 @@ namespace NumberDrop.Presentation
             }
         }
 
-        public void Configure(TMP_Text label, TMP_Text followingLabel, Image image, TileVisualCatalog visualCatalog)
+        public void Configure(TMP_Text label, TMP_Text followingLabel, Image image, TileVisualCatalog visualCatalog, Image border = null)
         {
             valueLabel = label;
             followingValueLabel = followingLabel;
             fill = image;
             catalog = visualCatalog;
+            prestigeBorder = border;
         }
 
         public void Show(TileValue value)
@@ -43,6 +45,7 @@ namespace NumberDrop.Presentation
             _lastDisplayed = formatted;
 
             if (valueLabel != null) valueLabel.text = formatted;
+            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(value.Number >= 1024);
             if (catalog != null)
             {
                 TileVisualStyle style = catalog.GetStyle(value);

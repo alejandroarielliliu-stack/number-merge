@@ -11,6 +11,7 @@ namespace NumberDrop.Presentation
         [SerializeField] private Image image;
         [SerializeField] private TMP_Text valueLabel;
         [SerializeField] private TileVisualCatalog catalog;
+        [SerializeField] private Image prestigeBorder;
         [SerializeField] private RectTransform columnGlow;
         [SerializeField] private Image columnGlowImage;
         [SerializeField] private RectTransform landingGhost;
@@ -38,8 +39,8 @@ namespace NumberDrop.Presentation
                     Mathf.Approximately(rectTransform.rect.width, rectTransform.rect.height);
             }
         }
-        public void Configure(RectTransform rect, Image previewImage, TMP_Text label = null, TileVisualCatalog visualCatalog = null)
-        { rectTransform = rect; image = previewImage; valueLabel = label; catalog = visualCatalog; }
+        public void Configure(RectTransform rect, Image previewImage, TMP_Text label = null, TileVisualCatalog visualCatalog = null, Image border = null)
+        { rectTransform = rect; image = previewImage; valueLabel = label; catalog = visualCatalog; prestigeBorder = border; }
         public void ConfigureSelection(RectTransform glow, Image glowImage)
         {
             columnGlow = glow;
@@ -109,6 +110,7 @@ namespace NumberDrop.Presentation
                 if (valueLabel != null && valid && catalog != null) valueLabel.color = style.Text;
             }
             if (valueLabel != null) valueLabel.text = TileValueFormatter.Format(value.Number);
+            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(value.Number >= 1024);
             ShowLandingGhost(layout, position, valid, value, style, showLandingGuide);
         }
         public void PlayInvalidFeedback()

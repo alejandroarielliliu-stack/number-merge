@@ -12,6 +12,7 @@ namespace NumberDrop.Presentation
         [SerializeField] private Image fill;
         [SerializeField] private TMP_Text valueLabel;
         [SerializeField] private CanvasGroup canvasGroup;
+        [SerializeField] private Image prestigeBorder;
 
         private Color _baseFillColor = Color.white;
         private Color _baseTextColor = Color.white;
@@ -22,6 +23,7 @@ namespace NumberDrop.Presentation
         public BoardPosition Position { get; private set; }
         public RectTransform RectTransform { get { return rectTransform; } }
         public Image Fill { get { return fill; } }
+        public bool HasPrestigeBorder { get { return prestigeBorder != null && prestigeBorder.gameObject.activeSelf; } }
         public bool IsSquare
         {
             get
@@ -33,12 +35,13 @@ namespace NumberDrop.Presentation
         public bool HasCircularMask { get { return GetComponent<Mask>() != null; } }
         public bool UsesCustomMaterial { get { return fill != null && fill.material != null && fill.material != fill.defaultMaterial; } }
 
-        public void Configure(RectTransform rect, Image image, TMP_Text label, CanvasGroup group)
+        public void Configure(RectTransform rect, Image image, TMP_Text label, CanvasGroup group, Image border = null)
         {
             rectTransform = rect;
             fill = image;
             valueLabel = label;
             canvasGroup = group;
+            prestigeBorder = border;
         }
 
         public void Bind(TileState tile, TileVisualCatalog catalog)
@@ -61,6 +64,12 @@ namespace NumberDrop.Presentation
                 if (fill != null) fill.color = style.Fill;
                 if (valueLabel != null) valueLabel.color = style.Text;
             }
+            if (prestigeBorder != null)
+            {
+                bool showBorder = value.Number >= 1024;
+                prestigeBorder.gameObject.SetActive(showBorder);
+                prestigeBorder.color = Color.white;
+            }
         }
 
         public void SetDesaturation(float amount)
@@ -76,6 +85,8 @@ namespace NumberDrop.Presentation
             if (fill != null) fill.color = DesaturateColor(_baseFillColor, t);
             if (valueLabel != null)
                 valueLabel.color = Color.Lerp(_baseTextColor, new Color(0.76f, 0.78f, 0.82f, _baseTextColor.a), t * 0.52f);
+            if (prestigeBorder != null)
+                prestigeBorder.color = Color.Lerp(Color.white, new Color(0.72f, 0.74f, 0.78f, 0.85f), t * 0.65f);
         }
 
         public static Color DesaturateColor(Color source, float amount)
@@ -102,12 +113,14 @@ namespace NumberDrop.Presentation
                 if (fill != null) fill.color = _baseFillColor;
                 if (valueLabel != null) valueLabel.color = _baseTextColor;
             }
+            if (prestigeBorder != null) prestigeBorder.color = Color.white;
         }
 
         public void ClearForPool()
         {
             TileId = 0L;
             Position = default(BoardPosition);
+            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(false);
             ResetVisualState();
         }
     }

@@ -30,6 +30,7 @@ namespace NumberDrop.Editor
             Canvas canvas = FindSingle<Canvas>(scene);
             Camera camera = FindSingle<Camera>(scene);
             BoardView board = FindSingle<BoardView>(scene);
+            HudView hud = FindSingle<HudView>(scene);
             NextTileView nextTile = FindSingle<NextTileView>(scene);
             DropPreviewView preview = FindSingle<DropPreviewView>(scene);
             StartMenuView startMenu = FindSingle<StartMenuView>(scene);
@@ -67,7 +68,14 @@ namespace NumberDrop.Editor
                 CaptureState(canvas, camera, board, "Empty");
 
                 PopulateSampleBoard(board);
-                CaptureState(canvas, camera, board, "Populated");
+                if (hud != null)
+                    hud.ShowPreview(GameDifficulty.Hard, 9918, 197018, 292396, 419613, 1);
+                nextTile.Show(new TileValue(8), new TileValue(64));
+                CaptureState(canvas, camera, board, "Populated",
+                    delegate
+                    {
+                        preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(8), false);
+                    });
 
                 preview.Show(board.Layout, new BoardPosition(4, 2), true, new TileValue(16));
                 CaptureState(canvas, camera, board, "ActiveSelection");
@@ -109,13 +117,18 @@ namespace NumberDrop.Editor
             Debug.Log("Number Drop visual validation screenshots captured at five portrait resolutions, including all overlays.");
         }
 
-        private static void CaptureState(Canvas canvas, Camera camera, BoardView board, string state)
+        private static void CaptureState(
+            Canvas canvas,
+            Camera camera,
+            BoardView board,
+            string state,
+            Action afterLayout = null)
         {
             for (int i = 0; i < Resolutions.Length; i++)
             {
                 Vector2Int resolution = Resolutions[i];
                 string name = resolution.x + "x" + resolution.y + "_" + state + ".png";
-                Capture(canvas, camera, board, resolution, OutputFolder + "/" + name);
+                Capture(canvas, camera, board, resolution, OutputFolder + "/" + name, afterLayout);
             }
         }
 
@@ -130,6 +143,7 @@ namespace NumberDrop.Editor
             Canvas canvas = FindSingle<Canvas>(scene);
             Camera camera = FindSingle<Camera>(scene);
             BoardView board = FindSingle<BoardView>(scene);
+            HudView hud = FindSingle<HudView>(scene);
             NextTileView nextTile = FindSingle<NextTileView>(scene);
             DropPreviewView preview = FindSingle<DropPreviewView>(scene);
             StartMenuView startMenu = FindSingle<StartMenuView>(scene);
@@ -162,13 +176,21 @@ namespace NumberDrop.Editor
                 restart.Hide();
                 settings.Hide();
                 gameOver.Hide();
-                nextTile.Show(new TileValue(8), new TileValue(16));
+                if (hud != null)
+                    hud.ShowPreview(GameDifficulty.Hard, 9918, 197018, 292396, 419613, 1);
+                nextTile.Show(new TileValue(8), new TileValue(64));
                 PopulateReferenceBoard(board);
+                Capture(canvas, camera, board, new Vector2Int(1080, 2340),
+                    OutputFolder + "/1080x2340_ReferenceComparison.png",
+                    delegate
+                    {
+                        preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(8), false);
+                    });
                 Capture(canvas, camera, board, new Vector2Int(720, 1600),
                     OutputFolder + "/720x1600_ReferenceComparison.png",
                     delegate
                     {
-                        preview.Show(board.Layout, new BoardPosition(4, 2), true, new TileValue(4));
+                        preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(8), false);
                     });
 
                 PopulateDangerBoard(board);
@@ -291,15 +313,28 @@ namespace NumberDrop.Editor
 
         private static void PopulateReferenceBoard(BoardView board)
         {
+            // Exact board layout from the user's reference screenshot (5x6 with two 1024 prestige-bordered tiles!)
             BoardState sample = new BoardState();
-            int bottom = sample.Rows - 1;
-            sample.PlaceTile(new TileState(200, new TileValue(16), new BoardPosition(bottom, 1)));
-            sample.PlaceTile(new TileState(201, new TileValue(32), new BoardPosition(bottom, 2)));
-            sample.PlaceTile(new TileState(202, new TileValue(8), new BoardPosition(bottom, 3)));
-            sample.PlaceTile(new TileState(203, new TileValue(4), new BoardPosition(bottom - 1, 3)));
-            sample.PlaceTile(new TileState(204, new TileValue(2), new BoardPosition(bottom - 2, 3)));
-            sample.PlaceTile(new TileState(205, new TileValue(4), new BoardPosition(bottom, 4)));
+            long id = 200;
+            int[,] grid =
+            {
+                {  64,    0,   0,    0,    0 },
+                {  16,    0,   0,    4,    0 },
+                {  64,    0,  16,    2,    0 },
+                { 128,   16,  32,   16,    0 },
+                {   8,    4,  64,  128,    4 },
+                {   4, 1024, 128,  256, 1024 }
+            };
+            for (int row = 0; row < sample.Rows; row++)
+            {
+                for (int column = 0; column < sample.Columns; column++)
+                {
+                    if (grid[row, column] > 0)
+                        sample.PlaceTile(new TileState(id++, new TileValue(grid[row, column]), new BoardPosition(row, column)));
+                }
+            }
             board.Synchronize(sample);
+            board.SetDangerState(false, true);
         }
 
         private static void PopulateDangerBoard(BoardView board)

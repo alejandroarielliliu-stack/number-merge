@@ -6,7 +6,8 @@
     "NumberDrop.Application",
     "NumberDrop.Config",
     "NumberDrop.Infrastructure",
-    "NumberDrop.Presentation"
+    "NumberDrop.Presentation",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [
     "Editor"

@@ -101,6 +101,38 @@ namespace NumberDrop.Presentation
             }
         }
 
+        public void ShowPreview(
+            GameDifficulty difficulty,
+            BigInteger score,
+            BigInteger dailyBest,
+            BigInteger weeklyBest,
+            BigInteger globalBest,
+            int undoUses = 1)
+        {
+            _dailyBest = dailyBest;
+            _weeklyBest = weeklyBest;
+            _globalBest = globalBest;
+            _tickerIndex = 0;
+
+            if (scoreLabel != null) scoreLabel.text = TileValueFormatter.FormatScore(score);
+            if (bestLabel != null) bestLabel.text = "RÉCORD " + TileValueFormatter.FormatScore(_globalBest);
+            if (difficultyLabel != null) difficultyLabel.text = FormatDifficulty(difficulty);
+            ApplyTickerSlot(0);
+
+            if (undoLabel != null)
+            {
+                undoLabel.text = undoUses.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (undoLabel.transform.parent != null)
+                    undoLabel.transform.parent.gameObject.SetActive(undoUses > 0);
+            }
+            if (undoButton != null)
+            {
+                undoButton.interactable = undoUses > 0;
+                Image bg = undoButton.targetGraphic as Image;
+                if (bg != null) bg.color = undoUses > 0 ? UndoActiveColor : UndoDisabledColor;
+            }
+        }
+
         public void AnimateScore(BigInteger from, BigInteger to, float duration)
         {
             if (_scoreRoutine != null) StopCoroutine(_scoreRoutine);
