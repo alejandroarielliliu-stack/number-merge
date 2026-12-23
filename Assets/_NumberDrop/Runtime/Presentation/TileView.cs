@@ -54,7 +54,7 @@ namespace NumberDrop.Presentation
             TileId = tileId;
             Value = value;
             Position = position;
-            if (valueLabel != null) valueLabel.text = TileValueFormatter.Format(value.Number);
+            if (valueLabel != null) valueLabel.text = TileValueFormatter.FormatTile(value.Number);
             if (catalog != null)
             {
                 TileVisualStyle style = catalog.GetStyle(value);
@@ -66,10 +66,16 @@ namespace NumberDrop.Presentation
             }
             if (prestigeBorder != null)
             {
-                bool showBorder = value.Number >= 1024;
-                prestigeBorder.gameObject.SetActive(showBorder);
+                prestigeBorder.gameObject.SetActive(false);
                 prestigeBorder.color = Color.white;
             }
+        }
+
+        public void SetPrestigeHighlighted(bool highlighted)
+        {
+            if (prestigeBorder == null) return;
+            prestigeBorder.gameObject.SetActive(highlighted);
+            if (highlighted) prestigeBorder.color = Color.white;
         }
 
         public void SetDesaturation(float amount)

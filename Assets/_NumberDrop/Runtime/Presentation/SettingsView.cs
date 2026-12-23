@@ -12,19 +12,25 @@ namespace NumberDrop.Presentation
         [SerializeField] private TMP_Text statusLabel;
         [SerializeField] private TMP_Text effectsLabel;
         [SerializeField] private TMP_Text musicLabel;
+        [SerializeField] private TMP_Text shakeLabel;
+        [SerializeField] private TMP_Text hapticsLabel;
 
         public void ConfigureLabels(
             TMP_Text fps,
             TMP_Text difficulty,
             TMP_Text status = null,
             TMP_Text effects = null,
-            TMP_Text music = null)
+            TMP_Text music = null,
+            TMP_Text shake = null,
+            TMP_Text haptics = null)
         {
             frameRateLabel = fps;
             difficultyLabel = difficulty;
             statusLabel = status;
             effectsLabel = effects;
             musicLabel = music;
+            shakeLabel = shake;
+            hapticsLabel = haptics;
         }
 
         public void SetFrameRate(int value)
@@ -42,6 +48,10 @@ namespace NumberDrop.Presentation
         public void SetStatus(UserSettings settings)
         {
             if (settings == null) return;
+            if (shakeLabel != null)
+                shakeLabel.text = "VIBRACIÓN: " + OnOff(settings.Feedback.ScreenShake);
+            if (hapticsLabel != null)
+                hapticsLabel.text = "HÁPTICA: " + OnOff(settings.Feedback.Haptics);
             if (effectsLabel != null)
                 effectsLabel.text = "EFECTOS: " + OnOff(settings.EffectsEnabled);
             if (musicLabel != null)

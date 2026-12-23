@@ -212,6 +212,26 @@ namespace NumberDrop.Presentation
             return _layout.ContainsLocal(local) ? _layout.GetColumnAtLocal(local) : -1;
         }
 
+        public static bool ShouldHighlightTile(System.Numerics.BigInteger value, System.Numerics.BigInteger boardMaxValue)
+        {
+            return boardMaxValue >= 1024 && value == boardMaxValue;
+        }
+
+        public void RefreshHighestTileHighlight()
+        {
+            System.Numerics.BigInteger maxValue = System.Numerics.BigInteger.Zero;
+            foreach (KeyValuePair<long, TileView> entry in _tiles)
+            {
+                if (entry.Value != null && entry.Value.Value.Number > maxValue)
+                    maxValue = entry.Value.Value.Number;
+            }
+            foreach (KeyValuePair<long, TileView> entry in _tiles)
+            {
+                if (entry.Value != null)
+                    entry.Value.SetPrestigeHighlighted(ShouldHighlightTile(entry.Value.Value.Number, maxValue));
+            }
+        }
+
         public TileView AddSpawn(TileSpawn spawn)
         {
             TileView existing;
@@ -224,6 +244,7 @@ namespace NumberDrop.Presentation
             rect.anchoredPosition = GetSpawnEntryPosition(spawn.Position.Column);
             rect.localScale = Vector3.one;
             _tiles.Add(spawn.TileId, view);
+            RefreshHighestTileHighlight();
             return view;
         }
 
@@ -239,6 +260,7 @@ namespace NumberDrop.Presentation
             TileView view;
             if (!_tiles.TryGetValue(tileId, out view)) return;
             view.Bind(state, catalog);
+            RefreshHighestTileHighlight();
         }
 
         public void Release(long tileId)
@@ -247,6 +269,7 @@ namespace NumberDrop.Presentation
             if (!_tiles.TryGetValue(tileId, out view)) return;
             _tiles.Remove(tileId);
             pool.Return(view);
+            RefreshHighestTileHighlight();
         }
 
         public void MoveToAnimatedLayer(TileView view)
@@ -300,6 +323,7 @@ namespace NumberDrop.Presentation
                 foreach (KeyValuePair<long, TileView> entry in _tiles)
                     if (!_expected.Contains(entry.Key)) _removeBuffer.Add(entry.Key);
                 for (int i = 0; i < _removeBuffer.Count; i++) Release(_removeBuffer[i]);
+                RefreshHighestTileHighlight();
 
                 bool hasTopRowTile = false;
                 for (int i = 0; i < states.Length; i++)
@@ -341,6 +365,9 @@ namespace NumberDrop.Presentation
                 }
             }
 
+            float innerWidth = _layout.ContentSize.x + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.x + config.BoardMargins.z - 8f));
+            float innerHeight = _layout.ContentSize.y + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.y + config.BoardMargins.w - 8f));
+
             if (columnShades != null)
             {
                 int count = Mathf.Min(_layout.Columns, columnShades.Length);
@@ -350,7 +377,7 @@ namespace NumberDrop.Presentation
                     RectTransform shade = columnShades[column];
                     if (shade == null) continue;
                     shade.anchorMin = shade.anchorMax = new Vector2(0.5f, 0.5f);
-                    shade.sizeDelta = new Vector2(stripeWidth, _layout.ContentSize.y + 1f);
+                    shade.sizeDelta = new Vector2(stripeWidth, innerHeight);
                     shade.anchoredPosition = new Vector2(_layout.GetColumnCenterX(column), 0f);
                 }
             }
@@ -363,7 +390,7 @@ namespace NumberDrop.Presentation
                     RectTransform divider = columnDividers[dividerIndex];
                     if (divider == null) continue;
                     divider.anchorMin = divider.anchorMax = new Vector2(0.5f, 0.5f);
-                    divider.sizeDelta = new Vector2(1.25f, Mathf.Max(1f, _layout.ContentSize.y - 2f));
+                    divider.sizeDelta = new Vector2(1.25f, Mathf.Max(1f, innerHeight - 2f));
                     divider.anchoredPosition = new Vector2(
                         _layout.GetColumnBoundaryX(dividerIndex + 1),
                         0f);
@@ -372,12 +399,12 @@ namespace NumberDrop.Presentation
 
             if (dangerGlow != null)
             {
-                float height = Mathf.Max(20f, _layout.CellSize.y * 0.85f);
+                float height = Mathf.Max(28f, _layout.CellSize.y * 1.32f);
                 dangerGlow.anchorMin = dangerGlow.anchorMax = new Vector2(0.5f, 0.5f);
-                dangerGlow.sizeDelta = new Vector2(_layout.ContentSize.x, height);
+                dangerGlow.sizeDelta = new Vector2(innerWidth, height);
                 dangerGlow.anchoredPosition = new Vector2(
                     0f,
-                    _layout.ContentSize.y * 0.5f - height * 0.5f);
+                    innerHeight * 0.5f - height * 0.5f);
             }
         }
 

@@ -49,7 +49,7 @@ namespace NumberDrop.Editor
         public const string UndoCircleSpritePath = "Assets/_NumberDrop/Art/Generated/UndoButtonCircle.png";
         public const string FontsFolder = "Assets/_NumberDrop/Fonts";
         public const string UiFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
-        public const string DigitFontSourcePath = FontsFolder + "/BarlowCondensed-Black.ttf";
+        public const string DigitFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
         public const string UiFontAssetPath = FontsFolder + "/NumberDropUi SDF.asset";
         public const string DigitFontAssetPath = FontsFolder + "/NumberDropDigits SDF.asset";
         public const string SfxFolder = "Assets/_NumberDrop/Audio/SFX";
@@ -215,8 +215,8 @@ namespace NumberDrop.Editor
             animation.ApplyDefaults();
             visual.ApplyDefaults();
             audio.ApplyDefaults();
-            TMP_FontAsset uiFont = EnsureBakedFontAsset(UiFontSourcePath, UiFontAssetPath, "NumberDropUi SDF", report);
-            TMP_FontAsset digitFont = EnsureBakedFontAsset(DigitFontSourcePath, DigitFontAssetPath, "NumberDropDigits SDF", report);
+            TMP_FontAsset uiFont = EnsureBakedFontAsset(UiFontSourcePath, UiFontAssetPath, "NumberDropUi SDF", false, report);
+            TMP_FontAsset digitFont = EnsureBakedFontAsset(DigitFontSourcePath, DigitFontAssetPath, "NumberDropDigits SDF", true, report);
             TMP_FontAsset fallbackFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
                 "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
             visual.SetFonts(uiFont != null ? uiFont : fallbackFont, digitFont != null ? digitFont : (uiFont != null ? uiFont : fallbackFont));
@@ -311,6 +311,7 @@ namespace NumberDrop.Editor
             string ttfAssetPath,
             string fontAssetPath,
             string displayName,
+            bool styleTileDigits,
             List<string> report)
         {
             const string glyphs =
@@ -326,9 +327,17 @@ namespace NumberDrop.Editor
             }
 
             TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontAssetPath);
-            if (existing != null && existing.atlasTexture != null && existing.material != null &&
-                existing.characterTable != null && existing.characterTable.Count >= 60)
+            bool matchesSource = existing != null &&
+                existing.sourceFontFile == sourceFont &&
+                existing.atlasTexture != null &&
+                existing.material != null &&
+                existing.characterTable != null &&
+                existing.characterTable.Count >= 60;
+            if (matchesSource)
             {
+                ApplyFontMaterialStyle(existing.material, styleTileDigits);
+                EditorUtility.SetDirty(existing.material);
+                EditorUtility.SetDirty(existing);
                 report.Add("Verified baked TMP font asset " + fontAssetPath + ".");
                 return existing;
             }
@@ -338,7 +347,7 @@ namespace NumberDrop.Editor
             TMP_FontAsset created = TMP_FontAsset.CreateFontAsset(
                 sourceFont,
                 72,
-                7,
+                8,
                 GlyphRenderMode.SDFAA,
                 1024,
                 1024,
@@ -361,6 +370,7 @@ namespace NumberDrop.Editor
             {
                 mat.name = displayName + " Material";
                 if (atlas != null) mat.mainTexture = atlas;
+                ApplyFontMaterialStyle(mat, styleTileDigits);
             }
 
             AssetDatabase.CreateAsset(created, fontAssetPath);
@@ -371,6 +381,30 @@ namespace NumberDrop.Editor
             AssetDatabase.ImportAsset(fontAssetPath, ImportAssetOptions.ForceSynchronousImport);
             report.Add("Created baked SDF TMP font asset " + fontAssetPath + " (" + created.characterTable.Count + " glyphs).");
             return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(fontAssetPath);
+        }
+
+        private static void ApplyFontMaterialStyle(Material mat, bool styleTileDigits)
+        {
+            if (mat == null) return;
+            if (styleTileDigits)
+            {
+                mat.EnableKeyword("OUTLINE_ON");
+                mat.EnableKeyword("UNDERLAY_ON");
+                mat.SetColor(ShaderUtilities.ID_OutlineColor, new Color(0.06f, 0.07f, 0.10f, 0.22f));
+                mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0.055f);
+                mat.SetFloat(ShaderUtilities.ID_OutlineSoftness, 0.05f);
+                mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.02f, 0.03f, 0.06f, 0.25f));
+                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.32f);
+                mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.04f);
+                mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.24f);
+            }
+            else
+            {
+                mat.DisableKeyword("OUTLINE_ON");
+                mat.DisableKeyword("UNDERLAY_ON");
+                mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0f);
+            }
         }
 
         private static Sprite SaveGeneratedSprite(string path, Texture2D texture, float ppu, bool clamp = true)
@@ -397,11 +431,11 @@ namespace NumberDrop.Editor
             const int w = 4;
             const int h = 64;
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            Color red = new Color(0.32f, 0.11f, 0.13f, 1f);
+            Color red = new Color(0.36f, 0.11f, 0.13f, 1f);
             for (int y = 0; y < h; y++)
             {
                 float t = y / (float)(h - 1); // 0 = bottom, 1 = top
-                float a = Mathf.Pow(t, 1.85f) * 0.44f;
+                float a = Mathf.Pow(t, 1.55f) * 0.48f;
                 Color c = new Color(red.r, red.g, red.b, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
@@ -519,18 +553,20 @@ namespace NumberDrop.Editor
             const int size = 64;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Vector2 center = new Vector2(32f, 32f);
-            const float ringR = 18.0f;
-            const float halfStroke = 4.3f;
-            float headAngle = 58f * Mathf.Deg2Rad;
+            const float ringR = 17.5f;
+            const float halfStroke = 4.4f;
+            // Reference orientation: clockwise circular arrow with bold arrowhead on the LEFT (~168 deg) pointing UP-RIGHT,
+            // and a clean opening right underneath the arrowhead (~196..252 deg).
+            float headAngle = 166f * Mathf.Deg2Rad;
             Vector2 headBase = center + new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle)) * ringR;
-            Vector2 tangent = new Vector2(Mathf.Sin(headAngle), -Mathf.Cos(headAngle)); // clockwise
+            Vector2 tangent = new Vector2(Mathf.Sin(headAngle), -Mathf.Cos(headAngle)); // clockwise -> up-right at 166 deg
             Vector2 radial = new Vector2(Mathf.Cos(headAngle), Mathf.Sin(headAngle));
-            Vector2 triA = headBase + tangent * 12.0f;
-            Vector2 triB = headBase - tangent * 3.8f + radial * 9.5f;
-            Vector2 triC = headBase - tangent * 3.8f - radial * 9.5f;
-            float gapStart = 348f;
-            float gapEnd = 58f;
-            Vector2 capEnd = center + new Vector2(Mathf.Cos(gapStart * Mathf.Deg2Rad), Mathf.Sin(gapStart * Mathf.Deg2Rad)) * ringR;
+            Vector2 triA = headBase + tangent * 12.2f;
+            Vector2 triB = headBase - tangent * 3.8f + radial * 9.8f;
+            Vector2 triC = headBase - tangent * 3.8f - radial * 9.8f;
+            float gapStart = 166f;
+            float gapEnd = 242f;
+            Vector2 capEnd = center + new Vector2(Mathf.Cos(gapEnd * Mathf.Deg2Rad), Mathf.Sin(gapEnd * Mathf.Deg2Rad)) * ringR;
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -540,7 +576,7 @@ namespace NumberDrop.Editor
                     float r = v.magnitude;
                     float deg = Mathf.Atan2(v.y, v.x) * Mathf.Rad2Deg;
                     if (deg < 0f) deg += 360f;
-                    bool inGap = deg > gapStart || deg < gapEnd;
+                    bool inGap = deg > gapStart && deg < gapEnd;
                     float dArc = !inGap ? Mathf.Abs(r - ringR) : 99f;
                     float dRing = Mathf.Min(dArc, Vector2.Distance(p, capEnd)) - halfStroke;
                     float dTri = TriangleEdgeDistance(p, triA, triB, triC) - 0.6f;
@@ -549,7 +585,7 @@ namespace NumberDrop.Editor
                     tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
                 }
             }
-            report.Add("Generated bold circular restart arrow icon sprite.");
+            report.Add("Generated reference-aligned bold clockwise restart arrow icon sprite.");
             return SaveGeneratedSprite(IconRestartSpritePath, tex, size);
         }
 
@@ -982,13 +1018,14 @@ namespace NumberDrop.Editor
             GameObject labelObject = EnsureChild(root, "ValueLabel", true, report);
             StretchToParent(labelObject.GetComponent<RectTransform>());
             labelObject.transform.SetAsLastSibling();
-            TMP_Text label = EnsureText(labelObject, "2", 48f, TextAlignmentOptions.Center, theme.PrimaryText);
+            TMP_Text label = EnsureText(labelObject, "2", 38f, TextAlignmentOptions.Center, theme.PrimaryText);
             if (theme.DigitFont != null) label.font = theme.DigitFont;
             label.fontStyle = FontStyles.Normal;
             label.enableAutoSizing = true;
-            label.fontSizeMin = 15f;
-            label.fontSizeMax = 48f;
-            label.margin = new Vector4(4f, 1.5f, 4f, 1.5f);
+            label.fontSizeMin = 14f;
+            label.fontSizeMax = 38f;
+            label.characterSpacing = -3.2f;
+            label.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
             TileView tile = EnsureSingleComponent<TileView>(root, report);
             tile.Configure(rect, image, label, group, borderImage);
             PrefabUtility.SaveAsPrefabAsset(root, TilePrefabPath);
@@ -1069,7 +1106,7 @@ namespace NumberDrop.Editor
             GameObject nextRoot = EnsureChild(gameRoot, "NextTileRoot", true, report);
             SetAnchors(nextRoot, new Vector2(0.780f, 0.802f), new Vector2(0.916f, 0.866f), Vector2.zero, Vector2.zero);
             GameObject stagingRoot = EnsureChild(gameRoot, "DropStagingArea", true, report);
-            SetAnchors(stagingRoot, new Vector2(0.048f, 0.6465f), new Vector2(0.952f, 0.7280f), Vector2.zero, Vector2.zero);
+            SetAnchors(stagingRoot, new Vector2(0.048f, 0.6461f), new Vector2(0.952f, 0.7255f), Vector2.zero, Vector2.zero);
             GameObject boardRoot = EnsureChild(gameRoot, "BoardRoot", true, report);
             SetAnchors(boardRoot, new Vector2(0.048f, 0.148f), new Vector2(0.952f, 0.6460f), Vector2.zero, Vector2.zero);
             GameObject controlsRoot = EnsureChild(gameRoot, "ControlsRoot", true, report);
@@ -1182,7 +1219,7 @@ namespace NumberDrop.Editor
             }
 
             GameObject scorePanel = EnsureChild(root, "ScorePanel", true, null);
-            SetAnchors(scorePanel, new Vector2(0.174f, 0.605f), new Vector2(0.484f, 0.945f), Vector2.zero, Vector2.zero);
+            SetAnchors(scorePanel, new Vector2(0.200f, 0.628f), new Vector2(0.480f, 0.922f), Vector2.zero, Vector2.zero);
             Image scoreSurface = EnsureSingleComponent<Image>(scorePanel, null);
             scoreSurface.sprite = rounded;
             scoreSurface.type = Image.Type.Sliced;
@@ -1191,21 +1228,21 @@ namespace NumberDrop.Editor
             scoreSurface.raycastTarget = false;
             Shadow oldScoreShadow = scorePanel.GetComponent<Shadow>();
             if (oldScoreShadow != null) UnityEngine.Object.DestroyImmediate(oldScoreShadow);
-            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", 26f, TextAlignmentOptions.Center,
-                new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.59f), theme.PrimaryText);
-            if (theme.DigitFont != null) score.font = theme.DigitFont;
+            TMP_Text score = CreatePositionedText(scorePanel, "ScoreValue", "0", 19.5f, TextAlignmentOptions.Center,
+                new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.56f), theme.PrimaryText);
+            if (theme.PrimaryFont != null) score.font = theme.PrimaryFont;
             score.fontStyle = FontStyles.Normal;
-            score.fontSizeMin = 15f;
-            score.fontSizeMax = 26f;
-            score.characterSpacing = 0.4f;
+            score.fontSizeMin = 12f;
+            score.fontSizeMax = 19.5f;
+            score.characterSpacing = -1.2f;
             RemoveDirectChild(scorePanel, "ScoreTitle", null);
             RemoveDirectChild(root, "DifficultyLabel", null);
-            TMP_Text difficulty = CreatePositionedText(scorePanel, "DifficultyLabel", "MODO MEDIO", 11.2f,
-                TextAlignmentOptions.Center, new Vector2(0.03f, 0.56f), new Vector2(0.97f, 0.93f), theme.PrimaryText);
+            TMP_Text difficulty = CreatePositionedText(scorePanel, "DifficultyLabel", "MODO MEDIO", 10.6f,
+                TextAlignmentOptions.Center, new Vector2(0.03f, 0.56f), new Vector2(0.97f, 0.92f), theme.PrimaryText);
             difficulty.fontStyle = FontStyles.Normal;
-            difficulty.fontSizeMin = 8.5f;
-            difficulty.fontSizeMax = 11.2f;
-            difficulty.characterSpacing = 0.2f;
+            difficulty.fontSizeMin = 8f;
+            difficulty.fontSizeMax = 10.6f;
+            difficulty.characterSpacing = 0f;
 
             GameObject bestPanel = EnsureChild(root, "BestScorePanel", true, null);
             SetAnchors(bestPanel, new Vector2(0.39f, 0.31f), new Vector2(0.61f, 0.45f), Vector2.zero, Vector2.zero);
@@ -1215,22 +1252,22 @@ namespace NumberDrop.Editor
             TMP_Text best = CreatePositionedText(bestPanel, "BestLabel", "RÉCORD 0", 9.5f, TextAlignmentOptions.Center,
                 Vector2.zero, Vector2.one, Color.clear);
 
-            // Embossed dark crown + flanking dashes sitting right on top of the HOY box (exact reference silhouette)
+            // Embossed dark crown + slender flanking dashes sitting right on top of the HOY box (exact reference silhouette)
             Color emblemDark = new Color(0.055f, 0.059f, 0.067f, 0.99f);
             GameObject crownEmblem = EnsureChild(root, "HoyCrownEmblem", true, null);
-            SetAnchors(crownEmblem, new Vector2(0.542f, 0.925f), new Vector2(0.800f, 1.078f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownEmblem, new Vector2(0.548f, 0.910f), new Vector2(0.772f, 1.045f), Vector2.zero, Vector2.zero);
             GameObject crownDashL = EnsureChild(crownEmblem, "DashLeft", true, null);
-            SetAnchors(crownDashL, new Vector2(0.02f, 0.24f), new Vector2(0.28f, 0.42f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownDashL, new Vector2(0.02f, 0.22f), new Vector2(0.28f, 0.35f), Vector2.zero, Vector2.zero);
             Image dashLImg = EnsureSingleComponent<Image>(crownDashL, null);
             dashLImg.sprite = rounded; dashLImg.type = Image.Type.Sliced; dashLImg.pixelsPerUnitMultiplier = 6f;
             dashLImg.color = emblemDark; dashLImg.raycastTarget = false;
             GameObject crownDashR = EnsureChild(crownEmblem, "DashRight", true, null);
-            SetAnchors(crownDashR, new Vector2(0.72f, 0.24f), new Vector2(0.98f, 0.42f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownDashR, new Vector2(0.72f, 0.22f), new Vector2(0.98f, 0.35f), Vector2.zero, Vector2.zero);
             Image dashRImg = EnsureSingleComponent<Image>(crownDashR, null);
             dashRImg.sprite = rounded; dashRImg.type = Image.Type.Sliced; dashRImg.pixelsPerUnitMultiplier = 6f;
             dashRImg.color = emblemDark; dashRImg.raycastTarget = false;
             GameObject crownTopIcon = EnsureChild(crownEmblem, "CrownIcon", true, null);
-            SetAnchors(crownTopIcon, new Vector2(0.29f, 0.00f), new Vector2(0.71f, 1.00f), Vector2.zero, Vector2.zero);
+            SetAnchors(crownTopIcon, new Vector2(0.30f, 0.00f), new Vector2(0.70f, 1.00f), Vector2.zero, Vector2.zero);
             Image crownTopImg = EnsureSingleComponent<Image>(crownTopIcon, null);
             crownTopImg.sprite = _iconCrownSprite;
             crownTopImg.preserveAspect = true;
@@ -1238,7 +1275,7 @@ namespace NumberDrop.Editor
             crownTopImg.raycastTarget = false;
 
             GameObject weeklyPanel = EnsureChild(root, "WeeklyScorePanel", true, null);
-            SetAnchors(weeklyPanel, new Vector2(0.516f, 0.605f), new Vector2(0.826f, 0.945f), Vector2.zero, Vector2.zero);
+            SetAnchors(weeklyPanel, new Vector2(0.520f, 0.628f), new Vector2(0.800f, 0.922f), Vector2.zero, Vector2.zero);
             Image weeklySurface = EnsureSingleComponent<Image>(weeklyPanel, null);
             weeklySurface.sprite = rounded;
             weeklySurface.type = Image.Type.Sliced;
@@ -1255,19 +1292,19 @@ namespace NumberDrop.Editor
             GameObject tickerRoot = EnsureChild(weeklyPanel, "TickerContent", true, null);
             StretchToParent(tickerRoot.GetComponent<RectTransform>());
             Color goldColor = new Color(1f, 0.773f, 0.004f, 1f); // #FFC501
-            TMP_Text weeklyTitle = CreatePositionedText(tickerRoot, "WeeklyTitle", "HOY", 11.2f,
-                TextAlignmentOptions.Center, new Vector2(0.03f, 0.56f), new Vector2(0.97f, 0.93f), goldColor);
+            TMP_Text weeklyTitle = CreatePositionedText(tickerRoot, "WeeklyTitle", "HOY", 10.6f,
+                TextAlignmentOptions.Center, new Vector2(0.03f, 0.56f), new Vector2(0.97f, 0.92f), goldColor);
             weeklyTitle.fontStyle = FontStyles.Normal;
-            weeklyTitle.fontSizeMin = 8.5f;
-            weeklyTitle.fontSizeMax = 11.2f;
-            weeklyTitle.characterSpacing = 0.2f;
-            TMP_Text weekly = CreatePositionedText(tickerRoot, "WeeklyLabel", "0", 26f, TextAlignmentOptions.Center,
-                new Vector2(0.04f, 0.04f), new Vector2(0.96f, 0.59f), goldColor);
-            if (theme.DigitFont != null) weekly.font = theme.DigitFont;
+            weeklyTitle.fontSizeMin = 8f;
+            weeklyTitle.fontSizeMax = 10.6f;
+            weeklyTitle.characterSpacing = 0f;
+            TMP_Text weekly = CreatePositionedText(tickerRoot, "WeeklyLabel", "0", 19.5f, TextAlignmentOptions.Center,
+                new Vector2(0.04f, 0.05f), new Vector2(0.96f, 0.56f), goldColor);
+            if (theme.PrimaryFont != null) weekly.font = theme.PrimaryFont;
             weekly.fontStyle = FontStyles.Normal;
-            weekly.fontSizeMin = 15f;
-            weekly.fontSizeMax = 26f;
-            weekly.characterSpacing = 0.4f;
+            weekly.fontSizeMin = 12f;
+            weekly.fontSizeMax = 19.5f;
+            weekly.characterSpacing = -1.2f;
 
             settings = CreateIconButton(root, "SettingsButton", "", circle, theme,
                 Color.clear, Color.clear,
@@ -1309,11 +1346,12 @@ namespace NumberDrop.Editor
             borderImage.raycastTarget = false;
             borderObj.SetActive(false);
 
-            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", 34f, TextAlignmentOptions.Center,
+            TMP_Text label = CreatePositionedText(tile, "ValueLabel", "2", 26f, TextAlignmentOptions.Center,
                 Vector2.zero, Vector2.one, Color.white);
             if (theme != null && theme.DigitFont != null) label.font = theme.DigitFont;
             label.fontStyle = FontStyles.Normal;
-            label.enableAutoSizing = true; label.fontSizeMin = 13f; label.fontSizeMax = 34f;
+            label.enableAutoSizing = true; label.fontSizeMin = 12f; label.fontSizeMax = 26f;
+            label.characterSpacing = -2.8f;
             label.margin = new Vector4(2.5f, 1.5f, 2.5f, 1.5f);
             label.transform.SetAsLastSibling();
             RemoveDirectChild(root, "FollowingValue", null);
@@ -1478,7 +1516,7 @@ namespace NumberDrop.Editor
                 ghostObject,
                 "ValueLabel",
                 "2",
-                48f,
+                38f,
                 TextAlignmentOptions.Center,
                 Vector2.zero,
                 Vector2.one,
@@ -1486,9 +1524,10 @@ namespace NumberDrop.Editor
             if (gameConfig.VisualTheme.DigitFont != null) ghostLabel.font = gameConfig.VisualTheme.DigitFont;
             ghostLabel.fontStyle = FontStyles.Normal;
             ghostLabel.enableAutoSizing = true;
-            ghostLabel.fontSizeMin = 15f;
-            ghostLabel.fontSizeMax = 48f;
-            ghostLabel.margin = new Vector4(4f, 1.5f, 4f, 1.5f);
+            ghostLabel.fontSizeMin = 14f;
+            ghostLabel.fontSizeMax = 38f;
+            ghostLabel.characterSpacing = -3.2f;
+            ghostLabel.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
 
             GameObject previewObject = EnsureChild(stagingRoot, "DropPreview", true, report);
             Image previewImage = EnsureSingleComponent<Image>(previewObject, report);
@@ -1512,12 +1551,13 @@ namespace NumberDrop.Editor
             previewBorder.raycastTarget = false;
             previewBorderObj.SetActive(false);
 
-            TMP_Text previewLabel = CreatePositionedText(previewObject, "ValueLabel", "2", 48f,
+            TMP_Text previewLabel = CreatePositionedText(previewObject, "ValueLabel", "2", 38f,
                 TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Color.white);
             if (gameConfig.VisualTheme.DigitFont != null) previewLabel.font = gameConfig.VisualTheme.DigitFont;
             previewLabel.fontStyle = FontStyles.Normal;
-            previewLabel.enableAutoSizing = true; previewLabel.fontSizeMin = 15f; previewLabel.fontSizeMax = 48f;
-            previewLabel.margin = new Vector4(4f, 1.5f, 4f, 1.5f);
+            previewLabel.enableAutoSizing = true; previewLabel.fontSizeMin = 14f; previewLabel.fontSizeMax = 38f;
+            previewLabel.characterSpacing = -3.2f;
+            previewLabel.margin = new Vector4(3.5f, 2f, 3.5f, 2f);
             previewLabel.transform.SetAsLastSibling();
             preview.Configure(previewObject.GetComponent<RectTransform>(), previewImage, previewLabel, catalog, previewBorder);
             preview.ConfigureSelection(glowRect, glowImage);
@@ -1675,13 +1715,13 @@ namespace NumberDrop.Editor
 
             restart = CreateIconButton(header, "RestartButton", "", circle, theme,
                 new Color(0.059f, 0.063f, 0.071f, 0.99f), theme.PrimaryText,
-                new Vector2(0.858f, 0.600f), new Vector2(1.000f, 0.950f), 28f);
-            ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.64f);
+                new Vector2(0.848f, 0.585f), new Vector2(1.000f, 0.960f), 28f);
+            ConfigureSpriteIcon(restart.gameObject, _iconRestartSprite, theme.PrimaryText, 0.62f);
 
             pause = CreateIconButton(header, "PauseButton", "", circle, theme,
                 new Color(0.059f, 0.063f, 0.071f, 0.99f), theme.PrimaryText,
-                new Vector2(0.000f, 0.600f), new Vector2(0.142f, 0.950f), 28f);
-            ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.56f);
+                new Vector2(0.000f, 0.585f), new Vector2(0.152f, 0.960f), 28f);
+            ConfigureSpriteIcon(pause.gameObject, _iconBackSprite, theme.PrimaryText, 0.52f);
 
             GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);
             RectTransform badgeRect = badge.GetComponent<RectTransform>();
@@ -1834,9 +1874,9 @@ namespace NumberDrop.Editor
                 new Vector2(0.10f, 0.725f), new Vector2(0.90f, 0.815f), new Color(1f, 0.686f, 0.482f, 1f));
             scoreHeading.fontStyle = FontStyles.Bold;
 
-            TMP_Text finalScore = CreatePositionedText(mauveCard, "FinalScore", "0", 52f, TextAlignmentOptions.Center,
+            TMP_Text finalScore = CreatePositionedText(mauveCard, "FinalScore", "0", 44f, TextAlignmentOptions.Center,
                 new Vector2(0.06f, 0.585f), new Vector2(0.94f, 0.725f), new Color(1f, 0.686f, 0.482f, 1f));
-            if (theme.DigitFont != null) finalScore.font = theme.DigitFont;
+            if (theme.PrimaryFont != null) finalScore.font = theme.PrimaryFont;
             finalScore.fontStyle = FontStyles.Normal;
 
             TMP_Text records = CreatePositionedText(mauveCard, "Records", "", 11f, TextAlignmentOptions.Center,
@@ -1997,8 +2037,10 @@ namespace NumberDrop.Editor
             TMP_Text fps = settingsButtons["FPS"].GetComponentInChildren<TMP_Text>(); y -= step;
             settingsButtons["Difficulty"] = CreateButton(settingsPanel, "DifficultyButton", "PRÓXIMA: MEDIO", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
             TMP_Text difficulty = settingsButtons["Difficulty"].GetComponentInChildren<TMP_Text>(); y -= step;
-            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "VIBRACIÓN", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight)); y -= step;
-            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HÁPTICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight)); y -= step;
+            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "VIBRACIÓN: SÍ", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
+            TMP_Text shakeLabel = settingsButtons["Shake"].GetComponentInChildren<TMP_Text>(); y -= step;
+            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HÁPTICA: SÍ", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
+            TMP_Text hapticsLabel = settingsButtons["Haptics"].GetComponentInChildren<TMP_Text>(); y -= step;
             settingsButtons["Effects"] = CreateButton(settingsPanel, "EffectsButton", "EFECTOS: SÍ", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
             TMP_Text effectsLabel = settingsButtons["Effects"].GetComponentInChildren<TMP_Text>(); y -= step;
             settingsButtons["EffectsMinus"] = CreateButton(settingsPanel, "EffectsMinus", "FX -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + rowHeight));
@@ -2006,7 +2048,7 @@ namespace NumberDrop.Editor
             settingsButtons["Close"] = CreateButton(settingsPanel, "CloseButton", "CERRAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.20f, 0.032f), new Vector2(0.80f, 0.114f));
             TMP_Text status = CreatePositionedText(settingsPanel, "StatusLabel", "VIBRACIÓN SÍ  HÁPTICA SÍ\nEFECTOS SÍ 100%", 10.5f,
                 TextAlignmentOptions.Center, new Vector2(0.05f, 0.135f), new Vector2(0.95f, 0.220f), theme.SecondaryText);
-            settings.ConfigureLabels(fps, difficulty, status, effectsLabel, null);
+            settings.ConfigureLabels(fps, difficulty, status, effectsLabel, null, shakeLabel, hapticsLabel);
             settingsObject.transform.SetAsLastSibling();
             quickHelp.transform.SetAsLastSibling();
         }

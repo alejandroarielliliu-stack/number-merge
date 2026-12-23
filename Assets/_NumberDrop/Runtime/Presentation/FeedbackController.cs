@@ -14,6 +14,8 @@ namespace NumberDrop.Presentation
         [SerializeField] private AnimationConfig animationConfig;
         [SerializeField] private MergeFeedbackPool effects;
         private UserSettingsService _settings;
+        private HapticFeedbackService _haptics = new HapticFeedbackService();
+        public HapticFeedbackService Haptics { get { return _haptics; } }
         public bool IsFeedbackActive
         {
             get
@@ -32,6 +34,11 @@ namespace NumberDrop.Presentation
                 effects.SetFloatingScoreDuration(animationConfig.FloatingScoreDuration);
         }
 
+        public void ConfigureHapticsForTests(HapticFeedbackService service)
+        {
+            _haptics = service ?? new HapticFeedbackService();
+        }
+
         public void ConfigureEffects(MergeFeedbackPool pool)
         {
             effects = pool;
@@ -45,10 +52,25 @@ namespace NumberDrop.Presentation
             if (shake != null) shake.SetPlaybackSpeed(speed);
         }
 
+        public void PlayHapticSelection()
+        {
+            UserSettings settings = _settings == null ? null : _settings.Current;
+            if (_haptics != null) _haptics.Trigger(HapticImpactStyle.Selection, settings);
+        }
+
         public void OnMergeWave(int mergeCount)
         {
             // Compatibility seam: each merge contains at least a survivor and one absorbed tile.
-            PlayMergeShake(Mathf.Max(0, mergeCount) * 2, 1);
+            int affectedTileCount = Mathf.Max(0, mergeCount) * 2;
+            PlayMergeHaptics(affectedTileCount, 1);
+            PlayMergeShake(affectedTileCount, 1);
+        }
+
+        private void PlayMergeHaptics(int affectedTileCount, int waveIndex)
+        {
+            if (affectedTileCount <= 0 || _haptics == null) return;
+            UserSettings settings = _settings == null ? null : _settings.Current;
+            _haptics.Trigger(HapticFeedbackService.GetMergeImpactStyle(affectedTileCount, waveIndex), settings);
         }
 
         private void PlayMergeShake(int affectedTileCount, int waveIndex)
@@ -61,7 +83,6 @@ namespace NumberDrop.Presentation
             float intensity = baseIntensity * GetShakeIntensityMultiplier(affectedTileCount, waveIndex);
             float duration = baseDuration * GetShakeDurationMultiplier(affectedTileCount, waveIndex);
             shake.Play(intensity, duration);
-            // Haptics remain a deliberately inert platform seam until native feedback is approved.
         }
 
         public static float GetShakeIntensityMultiplier(int affectedTileCount, int waveIndex)
@@ -87,6 +108,9 @@ namespace NumberDrop.Presentation
                 int affectedTileCount = 0;
                 for (int i = 0; i < merges.Length; i++)
                     affectedTileCount += merges[i].ComponentSize;
+                if (affectedTileCount == 0 && wave.MergeCount > 0)
+                    affectedTileCount = wave.MergeCount * 2;
+                PlayMergeHaptics(Mathf.Max(2, affectedTileCount), wave.Index);
                 PlayMergeShake(affectedTileCount, wave.Index);
                 if (effects == null || board == null) return;
                 if (merges.Length == 0) return;
@@ -102,6 +126,10 @@ namespace NumberDrop.Presentation
 
         public void OnLanding(BoardPosition position, Color color, BoardView board)
         {
+            UserSettings settings = _settings == null ? null : _settings.Current;
+            if (_haptics != null) _haptics.Trigger(HapticImpactStyle.Landing, settings);
+            if (shake != null && (settings == null || settings.Feedback.ScreenShake))
+                shake.PlayLandingThud(1.35f, 0.065f);
             if (effects == null || board == null) return;
             effects.PlayLanding(board.GetPosition(position), color);
         }

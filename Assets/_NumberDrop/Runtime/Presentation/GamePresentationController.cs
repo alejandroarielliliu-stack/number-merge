@@ -510,7 +510,12 @@ namespace NumberDrop.Presentation
         }
 
         public void ToggleScreenShake() { UpdateSettings(s => s.Feedback.ScreenShake = !s.Feedback.ScreenShake, true); }
-        public void ToggleHaptics() { UpdateSettings(s => s.Feedback.Haptics = !s.Feedback.Haptics, true); }
+        public void ToggleHaptics()
+        {
+            UpdateSettings(s => s.Feedback.Haptics = !s.Feedback.Haptics, true);
+            if (IsReady && _context.Settings.Current.Feedback.Haptics && feedbackController != null)
+                feedbackController.PlayHapticSelection();
+        }
         public void ToggleMusic() { UpdateSettings(s => s.MusicEnabled = !s.MusicEnabled, true); }
         public void ToggleEffects()
         {

@@ -120,14 +120,14 @@ namespace NumberDrop.Config
                 Entry("8", Hex("FFC501")),
                 Entry("16", Hex("83CA64")),
                 Entry("32", Hex("67C4FF")),
-                Entry("64", Hex("FEB274")),
-                Entry("128", Hex("527BCB")),
-                Entry("256", Hex("AE8363")),
-                Entry("512", Hex("5567B2")),
-                Entry("1024", Hex("8786FE")),
-                Entry("2048", Hex("F5B82E")),
-                Entry("4096", Hex("34B89B")),
-                Entry("8192", Hex("2FC2DA")),
+                Entry("64", Hex("FFB37A")),
+                Entry("128", Hex("598DE0")),
+                Entry("256", Hex("A88164")),
+                Entry("512", Hex("00DA9F")),
+                Entry("1024", Hex("8888F6")),
+                Entry("2048", Hex("72FCFC")),
+                Entry("4096", Hex("8290AA")),
+                Entry("8192", Hex("FF79AB")),
                 Entry("16384", Hex("6BD274"))
             };
         }

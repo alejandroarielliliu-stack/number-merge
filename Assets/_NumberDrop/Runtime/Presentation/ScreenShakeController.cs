@@ -26,6 +26,14 @@ namespace NumberDrop.Presentation
                 ShakeRoutine(intensity, duration / PlaybackSpeed));
         }
 
+        public void PlayLandingThud(float amplitude = 1.4f, float duration = 0.065f)
+        {
+            if (boardVisualRoot == null || amplitude <= 0f || duration <= 0f || IsActive) return;
+            _restPosition = boardVisualRoot.anchoredPosition;
+            _routine = StartCoroutine(
+                LandingThudRoutine(amplitude, duration / PlaybackSpeed));
+        }
+
         public void SetPlaybackSpeed(float speed)
         {
             if (float.IsNaN(speed) || float.IsInfinity(speed) || speed <= 0f)
@@ -38,6 +46,21 @@ namespace NumberDrop.Presentation
             if (_routine != null) StopCoroutine(_routine);
             _routine = null;
             if (boardVisualRoot != null) boardVisualRoot.anchoredPosition = _restPosition;
+        }
+
+        private IEnumerator LandingThudRoutine(float amplitude, float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float offsetY = -Mathf.Sin(t * Mathf.PI) * amplitude * (1f - t * 0.35f);
+                boardVisualRoot.anchoredPosition = _restPosition + new Vector2(0f, offsetY);
+                yield return null;
+            }
+            boardVisualRoot.anchoredPosition = _restPosition;
+            _routine = null;
         }
 
         private IEnumerator ShakeRoutine(float intensity, float duration)

@@ -109,8 +109,8 @@ namespace NumberDrop.Presentation
                 }
                 if (valueLabel != null && valid && catalog != null) valueLabel.color = style.Text;
             }
-            if (valueLabel != null) valueLabel.text = TileValueFormatter.Format(value.Number);
-            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(value.Number >= 1024);
+            if (valueLabel != null) valueLabel.text = TileValueFormatter.FormatTile(value.Number);
+            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(false);
             ShowLandingGhost(layout, position, valid, value, style, showLandingGuide);
         }
         public void PlayInvalidFeedback()
@@ -196,7 +196,7 @@ namespace NumberDrop.Presentation
             }
             if (landingGhostLabel != null)
             {
-                landingGhostLabel.text = TileValueFormatter.Format(value.Number);
+                landingGhostLabel.text = TileValueFormatter.FormatTile(value.Number);
                 Color text = catalog == null ? Color.white : style.Text;
                 text.a = 0.94f;
                 landingGhostLabel.color = text;

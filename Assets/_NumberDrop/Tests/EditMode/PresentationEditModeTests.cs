@@ -71,6 +71,16 @@ namespace NumberDrop.Tests.EditMode
         [Test] public void Formatter_Billion_UsesB() { Assert.AreEqual("9.5B", TileValueFormatter.Format(BigInteger.Parse("9500000000"))); }
         [Test] public void Formatter_HugeValue_UsesScientificNotation() { Assert.AreEqual("1.23e30", TileValueFormatter.Format(BigInteger.Parse("1230000000000000000000000000000"))); }
         [Test] public void Formatter_Negative_PreservesSign() { Assert.AreEqual("-2M", TileValueFormatter.Format(-2000000)); }
+        [Test]
+        public void Formatter_FormatTileUsesCompactKSuffixStartingAt16k()
+        {
+            Assert.AreEqual("8192", TileValueFormatter.FormatTile(8192));
+            Assert.AreEqual("16k", TileValueFormatter.FormatTile(16384));
+            Assert.AreEqual("32k", TileValueFormatter.FormatTile(32768));
+            Assert.AreEqual("64k", TileValueFormatter.FormatTile(65536));
+            Assert.AreEqual("512k", TileValueFormatter.FormatTile(524288));
+            Assert.AreEqual("1M", TileValueFormatter.FormatTile(1048576));
+        }
 
         [Test]
         public void Layout_HasFiveBySixGeometry()
@@ -157,8 +167,15 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void VisualParity_TileViewEnablesPrestigeBorderOnlyAtOrAbove1024()
+        public void VisualParity_PrestigeBorderHighlightsOnlyBoardMaximumAtOrAbove1024()
         {
+            Assert.That(BoardView.ShouldHighlightTile(512, 512), Is.False);
+            Assert.That(BoardView.ShouldHighlightTile(1024, 1024), Is.True);
+            Assert.That(BoardView.ShouldHighlightTile(1024, 8192), Is.False);
+            Assert.That(BoardView.ShouldHighlightTile(2048, 8192), Is.False);
+            Assert.That(BoardView.ShouldHighlightTile(4096, 8192), Is.False);
+            Assert.That(BoardView.ShouldHighlightTile(8192, 8192), Is.True);
+
             GameObject tileGo = new GameObject("TileTest", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(CanvasGroup));
             GameObject borderGo = new GameObject("PrestigeBorder", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             borderGo.transform.SetParent(tileGo.transform, false);
@@ -172,15 +189,16 @@ namespace NumberDrop.Tests.EditMode
                     tileGo.GetComponent<CanvasGroup>(),
                     borderGo.GetComponent<UnityEngine.UI.Image>());
 
-                tile.Bind(1, new TileValue(512), new BoardPosition(5, 0), null);
+                tile.Bind(1, new TileValue(1024), new BoardPosition(5, 1), null);
                 Assert.That(tile.HasPrestigeBorder, Is.False);
 
-                tile.Bind(2, new TileValue(1024), new BoardPosition(5, 1), null);
+                tile.SetPrestigeHighlighted(true);
                 Assert.That(tile.HasPrestigeBorder, Is.True);
 
-                tile.Bind(3, new TileValue(2048), new BoardPosition(5, 2), null);
-                Assert.That(tile.HasPrestigeBorder, Is.True);
+                tile.SetPrestigeHighlighted(false);
+                Assert.That(tile.HasPrestigeBorder, Is.False);
 
+                tile.SetPrestigeHighlighted(true);
                 tile.ClearForPool();
                 Assert.That(tile.HasPrestigeBorder, Is.False);
             }
@@ -531,6 +549,74 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void GameFeel_HapticsAreShortSubtleAndFireOnLandingAndMergeRespectingSettings()
+        {
+            int landMs, landAmp, mergeMs, mergeAmp, cascMs, cascAmp, bigMs, bigAmp;
+            HapticFeedbackService.GetParameters(HapticImpactStyle.Landing, out landMs, out landAmp);
+            HapticFeedbackService.GetParameters(HapticImpactStyle.Merge, out mergeMs, out mergeAmp);
+            HapticFeedbackService.GetParameters(HapticImpactStyle.MergeCascade, out cascMs, out cascAmp);
+            HapticFeedbackService.GetParameters(HapticImpactStyle.MergeBig, out bigMs, out bigAmp);
+
+            Assert.That(landMs, Is.InRange(8, 16));
+            Assert.That(mergeMs, Is.InRange(14, 24));
+            Assert.That(bigMs, Is.LessThanOrEqualTo(36));
+            Assert.That(landAmp, Is.LessThan(mergeAmp));
+            Assert.That(mergeAmp, Is.LessThan(cascAmp));
+            Assert.That(cascAmp, Is.LessThan(bigAmp));
+
+            string root = Path.Combine(Path.GetTempPath(), "NumberDropHapticsTests", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            GameObject go = new GameObject("HapticsFixture");
+            try
+            {
+                UnityJsonSerializer serializer = new UnityJsonSerializer();
+                JsonSaveStorage storage = new JsonSaveStorage(root, new AtomicFileWriter());
+                Action<string> noLog = delegate { };
+                SettingsRepository repo = new SettingsRepository(storage, serializer, new CorruptSaveHandler(storage, noLog), new SystemUtcClock(), noLog);
+                UserSettingsService settingsService = new UserSettingsService(repo);
+                settingsService.Load();
+
+                RecordingHapticBackend backend = new RecordingHapticBackend();
+                HapticFeedbackService haptics = new HapticFeedbackService(backend, false);
+                FeedbackController feedback = go.AddComponent<FeedbackController>();
+                feedback.Configure(null, null, settingsService);
+                feedback.ConfigureHapticsForTests(haptics);
+
+                // Landing fires short soft haptic pulse
+                feedback.OnLanding(new BoardPosition(5, 2), Color.yellow, null);
+                Assert.That(backend.CallCount, Is.EqualTo(1));
+                Assert.That(haptics.LastStyle, Is.EqualTo(HapticImpactStyle.Landing));
+                Assert.That(backend.LastDurationMs, Is.EqualTo(landMs));
+
+                // Simple merge (wave 1) fires Merge pulse
+                feedback.OnMergeWave(new MergeWave(1, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero), null);
+                Assert.That(backend.CallCount, Is.EqualTo(2));
+                Assert.That(haptics.LastStyle, Is.EqualTo(HapticImpactStyle.Merge));
+
+                // Cascade (wave 2) fires MergeCascade pulse
+                feedback.OnMergeWave(new MergeWave(2, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero), null);
+                Assert.That(backend.CallCount, Is.EqualTo(3));
+                Assert.That(haptics.LastStyle, Is.EqualTo(HapticImpactStyle.MergeCascade));
+
+                // High combo (wave 4) fires MergeBig pulse
+                feedback.OnMergeWave(new MergeWave(4, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero), null);
+                Assert.That(backend.CallCount, Is.EqualTo(4));
+                Assert.That(haptics.LastStyle, Is.EqualTo(HapticImpactStyle.MergeBig));
+
+                // Turning off Haptics in UserSettings silences both landing & merge pulses
+                settingsService.Update(s => s.Feedback.Haptics = false);
+                feedback.OnLanding(new BoardPosition(5, 2), Color.yellow, null);
+                feedback.OnMergeWave(new MergeWave(1, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero), null);
+                Assert.That(backend.CallCount, Is.EqualTo(4));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
         public void GameFeel_ButtonReleaseIsExactWithSubtleOvershoot()
         {
             Assert.That(MobileButtonFeedback.EvaluateScale(0.96f, 1f, 0f, true),
@@ -651,6 +737,20 @@ namespace NumberDrop.Tests.EditMode
         private sealed class TestSeedProvider : ISeedProvider
         {
             public ulong CreateSeed() { return 8128UL; }
+        }
+
+        private sealed class RecordingHapticBackend : IHapticBackend
+        {
+            public int CallCount { get; private set; }
+            public int LastDurationMs { get; private set; }
+            public int LastAmplitude { get; private set; }
+
+            public void PlayOneShot(int durationMs, int amplitude)
+            {
+                CallCount++;
+                LastDurationMs = durationMs;
+                LastAmplitude = amplitude;
+            }
         }
     }
 }

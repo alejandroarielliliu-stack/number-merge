@@ -57,6 +57,34 @@ namespace NumberDrop.Presentation
     public static class TileValueFormatter
     {
         private static readonly string[] Suffixes = { "", "K", "M", "B", "T", "Q" };
+        private static readonly string[] TileTierSuffixes = { "", "k", "M", "B", "T", "Q" };
+
+        public static string FormatTile(System.Numerics.BigInteger value)
+        {
+            if (value.Sign < 0) return "-" + FormatTile(System.Numerics.BigInteger.Abs(value));
+            if (value < 16384)
+                return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            if ((value & (value - System.Numerics.BigInteger.One)) == System.Numerics.BigInteger.Zero)
+            {
+                int exponent = 0;
+                System.Numerics.BigInteger cursor = value;
+                while (cursor > System.Numerics.BigInteger.One)
+                {
+                    cursor >>= 1;
+                    exponent++;
+                }
+
+                int tier = exponent / 10;
+                if (tier > 0 && tier < TileTierSuffixes.Length)
+                {
+                    int mantissa = 1 << (exponent % 10);
+                    return mantissa.ToString(System.Globalization.CultureInfo.InvariantCulture) + TileTierSuffixes[tier];
+                }
+            }
+
+            return Format(value);
+        }
 
         public static string Format(System.Numerics.BigInteger value)
         {

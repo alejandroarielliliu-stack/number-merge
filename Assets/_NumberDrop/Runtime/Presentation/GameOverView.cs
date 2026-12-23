@@ -246,7 +246,7 @@ namespace NumberDrop.Presentation
             string bestText = TileValueFormatter.FormatScore(session.Records.GlobalScore);
             if (scoreLabel != null) scoreLabel.text = scoreText;
             if (recordsLabel != null) recordsLabel.text = "RÉCORD " + bestText + "   SEMANA " + weekText;
-            if (highestLabel != null) highestLabel.text = "FICHA MÁX. " + TileValueFormatter.Format(session.Records.HighestTile);
+            if (highestLabel != null) highestLabel.text = "FICHA MÁX. " + TileValueFormatter.FormatTile(session.Records.HighestTile);
             ApplyMascotForDifficulty(session.Rules.Difficulty);
             if (dayValueLabel != null) dayValueLabel.text = dayText;
             if (weekValueLabel != null) weekValueLabel.text = weekText;

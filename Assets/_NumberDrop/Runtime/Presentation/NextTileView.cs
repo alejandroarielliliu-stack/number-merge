@@ -40,12 +40,12 @@ namespace NumberDrop.Presentation
 
         public void Show(TileValue value)
         {
-            string formatted = TileValueFormatter.Format(value.Number);
+            string formatted = TileValueFormatter.FormatTile(value.Number);
             bool changed = !string.IsNullOrEmpty(_lastDisplayed) && _lastDisplayed != formatted;
             _lastDisplayed = formatted;
 
             if (valueLabel != null) valueLabel.text = formatted;
-            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(value.Number >= 1024);
+            if (prestigeBorder != null) prestigeBorder.gameObject.SetActive(false);
             if (catalog != null)
             {
                 TileVisualStyle style = catalog.GetStyle(value);

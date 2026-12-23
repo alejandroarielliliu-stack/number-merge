@@ -193,6 +193,18 @@ namespace NumberDrop.Editor
                         preview.Show(board.Layout, new BoardPosition(0, 2), true, new TileValue(8), false);
                     });
 
+                // Exact second reference screenshot (512 mint, 2048 aqua, 4096 slate, 8192 pink with exclusive highest-tile white border)
+                if (hud != null)
+                    hud.ShowPreview(GameDifficulty.Hard, 77836, 197018, 292396, 419613, 1);
+                nextTile.Show(new TileValue(128), new TileValue(64));
+                PopulateReferenceBoard2(board);
+                Capture(canvas, camera, board, new Vector2Int(1080, 2340),
+                    OutputFolder + "/1080x2340_ReferenceComparison2.png",
+                    delegate
+                    {
+                        preview.Show(board.Layout, new BoardPosition(5, 2), true, new TileValue(128), false);
+                    });
+
                 PopulateDangerBoard(board);
                 Capture(canvas, camera, board, new Vector2Int(720, 1600),
                     OutputFolder + "/720x1600_DangerFullColumn.png",
@@ -324,6 +336,32 @@ namespace NumberDrop.Editor
                 { 128,   16,  32,   16,    0 },
                 {   8,    4,  64,  128,    4 },
                 {   4, 1024, 128,  256, 1024 }
+            };
+            for (int row = 0; row < sample.Rows; row++)
+            {
+                for (int column = 0; column < sample.Columns; column++)
+                {
+                    if (grid[row, column] > 0)
+                        sample.PlaceTile(new TileState(id++, new TileValue(grid[row, column]), new BoardPosition(row, column)));
+                }
+            }
+            board.Synchronize(sample);
+            board.SetDangerState(false, true);
+        }
+
+        private static void PopulateReferenceBoard2(BoardView board)
+        {
+            // Exact board layout from the user's high-tier reference screenshot (8192 highest -> ONLY 8192 gets white border!)
+            BoardState sample = new BoardState();
+            long id = 250;
+            int[,] grid =
+            {
+                {   0,    0,    0,    0,    0 },
+                {   0,    0,    0,    0,    0 },
+                {   0,    0,    0,    0,    0 },
+                {   8,    0,    0,  128, 1024 },
+                {  64,  256,    0,  256,  512 },
+                { 128, 1024, 8192, 4096, 2048 }
             };
             for (int row = 0; row < sample.Rows; row++)
             {
