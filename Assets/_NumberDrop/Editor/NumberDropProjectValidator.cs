@@ -120,14 +120,52 @@ namespace NumberDrop.Editor
             if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.Portrait) errors.Add("Orientation is not Portrait.");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.alejandroli.numberdrop")
                 errors.Add("Android application identifier is incorrect.");
-            if (PlayerSettings.bundleVersion != "0.1.4" || PlayerSettings.Android.bundleVersionCode != 5)
-                errors.Add("Android version must be 0.1.4 (5).");
+            if (PlayerSettings.bundleVersion != "0.1.5" || PlayerSettings.Android.bundleVersionCode != 6)
+                errors.Add("Android version must be 0.1.5 (6).");
             if (PlayerSettings.Android.minSdkVersion != AndroidSdkVersions.AndroidApiLevel26)
                 errors.Add("Android minimum API must be 26.");
             if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)
                 errors.Add("Android scripting backend must be IL2CPP.");
             if (PlayerSettings.Android.targetArchitectures != AndroidArchitecture.ARM64)
                 errors.Add("Android architecture must be ARM64 only.");
+
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(NumberDropProjectSetup.AppIconPath) == null)
+                errors.Add("Legacy app icon asset is missing at " + NumberDropProjectSetup.AppIconPath);
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(NumberDropProjectSetup.AppIconAdaptiveBgPath) == null)
+                errors.Add("Adaptive background icon asset is missing at " + NumberDropProjectSetup.AppIconAdaptiveBgPath);
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>(NumberDropProjectSetup.AppIconAdaptiveFgPath) == null)
+                errors.Add("Adaptive foreground icon asset is missing at " + NumberDropProjectSetup.AppIconAdaptiveFgPath);
+
+            Texture2D[] defaultIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+            if (defaultIcons == null || defaultIcons.Length == 0 || defaultIcons[0] == null)
+                errors.Add("Default app icon is not assigned in PlayerSettings.");
+
+            PlatformIconKind[] kinds = PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android);
+            bool hasAdaptive = false;
+            if (kinds != null)
+            {
+                for (int k = 0; k < kinds.Length; k++)
+                {
+                    PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kinds[k]);
+                    if (icons == null || icons.Length == 0) continue;
+                    for (int i = 0; i < icons.Length; i++)
+                    {
+                        Texture2D[] texs = icons[i].GetTextures();
+                        if (icons[i].maxLayerCount >= 2)
+                        {
+                            hasAdaptive = true;
+                            if (texs == null || texs.Length < 2 || texs[0] == null || texs[1] == null)
+                                errors.Add("Android adaptive icon slot " + i + " (" + icons[i].width + "x" + icons[i].height + ") is missing background or foreground texture.");
+                        }
+                        else if (texs == null || texs.Length < 1 || texs[0] == null)
+                        {
+                            errors.Add("Android icon slot " + i + " (" + icons[i].width + "x" + icons[i].height + ") is missing texture.");
+                        }
+                    }
+                }
+            }
+            if (!hasAdaptive)
+                errors.Add("Android Adaptive icon slots were not detected or configured.");
         }
 
         private static void ValidateScene(string path, bool boot, List<string> errors)

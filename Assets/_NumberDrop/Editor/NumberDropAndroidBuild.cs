@@ -13,7 +13,7 @@ namespace NumberDrop.Editor
         public const string DevelopmentApkPath =
             "Builds/Android/NumberDrop-0.1.2-flat-staging-audio-undo-development.apk";
         public const string ReleaseApkPath =
-            "Builds/Android/NumberDrop-v0.1.4.apk";
+            "Builds/Android/NumberDrop-v0.1.5.apk";
 
         [MenuItem("Tools/Number Drop/Build Android Release APK")]
         public static void BuildReleaseApk()

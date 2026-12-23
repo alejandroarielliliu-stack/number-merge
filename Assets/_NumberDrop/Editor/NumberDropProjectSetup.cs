@@ -51,6 +51,9 @@ namespace NumberDrop.Editor
         public const string MascotEasySpritePath = "Assets/_NumberDrop/Art/Generated/MascotEasy.png";
         public const string MascotMediumSpritePath = "Assets/_NumberDrop/Art/Generated/MascotMedium.png";
         public const string MascotHardSpritePath = "Assets/_NumberDrop/Art/Generated/MascotHard.png";
+        public const string AppIconPath = "Assets/_NumberDrop/Art/Icons/AppIcon.png";
+        public const string AppIconAdaptiveBgPath = "Assets/_NumberDrop/Art/Icons/AppIconAdaptiveBg.png";
+        public const string AppIconAdaptiveFgPath = "Assets/_NumberDrop/Art/Icons/AppIconAdaptiveFg.png";
         public const string FontsFolder = "Assets/_NumberDrop/Fonts";
         public const string UiFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
         public const string DigitFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
@@ -216,6 +219,7 @@ namespace NumberDrop.Editor
             EnsureAssetFolder("Assets/_NumberDrop/Documentation/Video", report);
             EnsureAssetFolder("Assets/_NumberDrop/Prefabs", report);
             EnsureAssetFolder("Assets/_NumberDrop/Art/Generated", report);
+            EnsureAssetFolder("Assets/_NumberDrop/Art/Icons", report);
             EnsureAssetFolder(FontsFolder, report);
             EnsureAssetFolder("Assets/_NumberDrop/Audio", report);
             EnsureAssetFolder(SfxFolder, report);
@@ -3213,12 +3217,90 @@ namespace NumberDrop.Editor
             PlayerSettings.productName = "Number Drop";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.alejandroli.numberdrop");
-            PlayerSettings.bundleVersion = "0.1.4";
-            PlayerSettings.Android.bundleVersionCode = 5;
+            PlayerSettings.bundleVersion = "0.1.5";
+            PlayerSettings.Android.bundleVersionCode = 6;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.4 (5).");
+            ConfigureAppIcons(report);
+            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.5 (6).");
+        }
+
+        private static void ConfigureAppIcons(List<string> report)
+        {
+            Texture2D legacyIcon = EnsureAppIconTexture(AppIconPath, false, report);
+            Texture2D adaptiveBg = EnsureAppIconTexture(AppIconAdaptiveBgPath, false, report);
+            Texture2D adaptiveFg = EnsureAppIconTexture(AppIconAdaptiveFgPath, true, report);
+            if (legacyIcon == null)
+            {
+                Debug.LogWarning("App icon texture not found at " + AppIconPath);
+                return;
+            }
+
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { legacyIcon }, IconKind.Any);
+
+            PlatformIconKind[] kinds = PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android);
+            int configuredKinds = 0;
+            int configuredSlots = 0;
+            if (kinds != null)
+            {
+                for (int k = 0; k < kinds.Length; k++)
+                {
+                    PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kinds[k]);
+                    if (icons == null || icons.Length == 0) continue;
+
+                    for (int i = 0; i < icons.Length; i++)
+                    {
+                        if (icons[i].maxLayerCount >= 2 && adaptiveBg != null && adaptiveFg != null)
+                        {
+                            icons[i].SetTexture(adaptiveBg, 0);
+                            icons[i].SetTexture(adaptiveFg, 1);
+                        }
+                        else
+                        {
+                            icons[i].SetTexture(legacyIcon, 0);
+                        }
+                        configuredSlots++;
+                    }
+
+                    PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kinds[k], icons);
+                    configuredKinds++;
+                }
+            }
+
+            report.Add("Configured Default and Android app icons (" + configuredKinds + " kinds, " + configuredSlots + " slots).");
+        }
+
+        private static Texture2D EnsureAppIconTexture(string assetPath, bool hasAlpha, List<string> report)
+        {
+            if (!File.Exists(Path.GetFullPath(assetPath))) return null;
+
+            Texture2D existing = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+            if (existing == null)
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+
+            TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer != null)
+            {
+                bool changed = false;
+                if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; changed = true; }
+                if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; changed = true; }
+                if (importer.mipmapEnabled) { importer.mipmapEnabled = false; changed = true; }
+                if (importer.alphaIsTransparency != hasAlpha) { importer.alphaIsTransparency = hasAlpha; changed = true; }
+                if (!importer.sRGBTexture) { importer.sRGBTexture = true; changed = true; }
+                if (!importer.isReadable) { importer.isReadable = true; changed = true; }
+                if (importer.maxTextureSize != 1024) { importer.maxTextureSize = 1024; changed = true; }
+                if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+                if (importer.wrapMode != TextureWrapMode.Clamp) { importer.wrapMode = TextureWrapMode.Clamp; changed = true; }
+                if (importer.filterMode != FilterMode.Bilinear) { importer.filterMode = FilterMode.Bilinear; changed = true; }
+                if (changed)
+                {
+                    importer.SaveAndReimport();
+                    report.Add("Imported app icon texture " + assetPath + ".");
+                }
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
         }
 
         private static Scene OpenOrCreateScene(string path, List<string> report)
