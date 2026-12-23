@@ -220,7 +220,7 @@ namespace NumberDrop.Domain
     {
         public const int DefaultRows = 6;
         public const int DefaultColumns = 5;
-        public const int MaximumUndoUses = 1;
+        public const int MaximumUndoUses = 10;
 
         public GameRules(
             int rows = DefaultRows,

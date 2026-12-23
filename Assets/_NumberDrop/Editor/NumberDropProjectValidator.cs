@@ -120,8 +120,8 @@ namespace NumberDrop.Editor
             if (PlayerSettings.defaultInterfaceOrientation != UIOrientation.Portrait) errors.Add("Orientation is not Portrait.");
             if (PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android) != "com.alejandroli.numberdrop")
                 errors.Add("Android application identifier is incorrect.");
-            if (PlayerSettings.bundleVersion != "0.1.2" || PlayerSettings.Android.bundleVersionCode != 3)
-                errors.Add("Android version must be 0.1.2 (3).");
+            if (PlayerSettings.bundleVersion != "0.1.3" || PlayerSettings.Android.bundleVersionCode != 4)
+                errors.Add("Android version must be 0.1.3 (4).");
             if (PlayerSettings.Android.minSdkVersion != AndroidSdkVersions.AndroidApiLevel26)
                 errors.Add("Android minimum API must be 26.");
             if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)

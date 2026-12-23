@@ -1756,7 +1756,7 @@ namespace NumberDrop.Editor
             GameObject badge = EnsureChild(undo.gameObject, "UndoBadge", true, null);
             RectTransform badgeRect = badge.GetComponent<RectTransform>();
             badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(0.82f, 0.16f);
-            badgeRect.sizeDelta = new Vector2(24f, 24f);
+            badgeRect.sizeDelta = new Vector2(26f, 26f);
             badgeRect.anchoredPosition = Vector2.zero;
             Image badgeRing = EnsureSingleComponent<Image>(badge, null);
             badgeRing.sprite = circle;
@@ -1773,10 +1773,15 @@ namespace NumberDrop.Editor
             innerImg.color = new Color(0.161f, 0.643f, 0.263f, 1f); // #29A443 crisp badge matching reference position
             innerImg.raycastTarget = false;
             RemoveDirectChild(badgeInner, "CountLabel", null);
-            TMP_Text badgeLabel = CreatePositionedText(badge, "CountLabel", "1", 15f,
+            TMP_Text badgeLabel = CreatePositionedText(badge, "CountLabel", "10", 14.5f,
                 TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Color.white);
             if (theme.DigitFont != null) badgeLabel.font = theme.DigitFont;
             badgeLabel.fontStyle = FontStyles.Normal;
+            badgeLabel.enableAutoSizing = true;
+            badgeLabel.fontSizeMin = 9f;
+            badgeLabel.fontSizeMax = 14.5f;
+            badgeLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            badgeLabel.margin = new Vector4(2f, 1f, 2f, 1f);
             badgeLabel.transform.SetAsLastSibling();
             badge.transform.SetAsLastSibling();
 
@@ -2510,7 +2515,7 @@ namespace NumberDrop.Editor
                 "• Desliza y suelta bloques en el tablero 5×6.\n\n" +
                 "• Los números iguales que se tocan se combinan y duplican su valor en cascada.\n\n" +
                 "• Overflow Merge: si una columna está llena pero el bloque superior coincide, ¡aún puedes fusionarlo!\n\n" +
-                "• Tienes 1 Deshacer por partida y guardado independiente en cada dificultad.",
+                "• Tienes 10 Deshacer por partida y guardado independiente en cada dificultad.",
                 14.5f,
                 TextAlignmentOptions.TopLeft,
                 new Vector2(0.08f, 0.24f),
@@ -2754,12 +2759,12 @@ namespace NumberDrop.Editor
             PlayerSettings.productName = "Number Drop";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.alejandroli.numberdrop");
-            PlayerSettings.bundleVersion = "0.1.2";
-            PlayerSettings.Android.bundleVersionCode = 3;
+            PlayerSettings.bundleVersion = "0.1.3";
+            PlayerSettings.Android.bundleVersionCode = 4;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.2 (3).");
+            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.3 (4).");
         }
 
         private static Scene OpenOrCreateScene(string path, List<string> report)

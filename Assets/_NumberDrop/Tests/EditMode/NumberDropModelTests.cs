@@ -18,8 +18,8 @@ namespace NumberDrop.Tests.EditMode
 
             Assert.That(board.Columns, Is.EqualTo(5));
             Assert.That(board.Rows, Is.EqualTo(6));
-            Assert.That(GameSession.MaximumUndoHistory, Is.EqualTo(1));
-            Assert.That(GameSession.DefaultUndoUsesPerGame, Is.EqualTo(1));
+            Assert.That(GameSession.MaximumUndoHistory, Is.EqualTo(10));
+            Assert.That(GameSession.DefaultUndoUsesPerGame, Is.EqualTo(10));
         }
 
         [Test]
@@ -510,37 +510,38 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(session.NextTileId, Is.EqualTo(idBefore));
             Assert.That(session.RandomState, Is.EqualTo(randomBefore));
             Assert.That(session.UndoCount, Is.Zero);
-            Assert.That(session.UndoUsesRemaining, Is.Zero);
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame - 1));
             Assert.That(session.CanUndo, Is.False);
         }
 
         [Test]
-        public void Undo_SingleUseLimit_BlocksSecondUndoEvenAfterSubsequentDrops()
+        public void Undo_PerGameLimit_AllowsTenUndosAndBlocksEleventhEvenAfterSubsequentDrops()
         {
             GameSession session = NewSession(910UL);
-            Assert.That(session.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(10));
             Assert.That(session.CanUndo, Is.False);
 
-            Assert.That(session.Drop(0).Accepted, Is.True);
-            Assert.That(session.Drop(1).Accepted, Is.True);
-            GameSession beforeThirdDrop = new LoadGameCommand(
-                new MutableWeekProvider(Week)).Execute(
-                    new SaveGameCommand().Execute(session));
-            Assert.That(session.Drop(2).Accepted, Is.True);
+            // Play 12 drops and undo 10 times consecutively down to 0 remaining.
+            for (int i = 0; i < 12; i++)
+                Assert.That(DropAnyValid(session).Accepted, Is.True);
 
-            Assert.That(session.UndoUsesRemaining, Is.EqualTo(1));
-            Assert.That(session.UndoCount, Is.EqualTo(1));
+            Assert.That(session.UndoUsesRemaining, Is.EqualTo(10));
+            Assert.That(session.UndoCount, Is.EqualTo(10));
             Assert.That(session.CanUndo, Is.True);
 
-            Assert.That(session.Undo(), Is.True);
-            AssertPlayableStateEqual(beforeThirdDrop, session);
+            for (int i = 1; i <= 10; i++)
+            {
+                Assert.That(session.Undo(), Is.True);
+                Assert.That(session.UndoUsesRemaining, Is.EqualTo(10 - i));
+            }
+
             Assert.That(session.UndoUsesRemaining, Is.Zero);
             Assert.That(session.UndoCount, Is.Zero);
             Assert.That(session.CanUndo, Is.False);
             Assert.That(session.Undo(), Is.False);
 
-            // Subsequent drops in the same match do NOT replenish the 1 Undo limit.
-            Assert.That(session.Drop(3).Accepted, Is.True);
+            // Subsequent drops in the same match do NOT replenish the 10 Undo limit.
+            Assert.That(DropAnyValid(session).Accepted, Is.True);
             Assert.That(session.UndoUsesRemaining, Is.Zero);
             Assert.That(session.UndoCount, Is.Zero);
             Assert.That(session.CanUndo, Is.False);
@@ -605,7 +606,7 @@ namespace NumberDrop.Tests.EditMode
 
             SerializableGameState legacySave =
                 new SaveGameCommand().Execute(source);
-            legacySave.UndoUsesRemaining = 1;
+            legacySave.UndoUsesRemaining = GameSession.DefaultUndoUsesPerGame;
             legacySave.UndoHistory = legacyHistory;
             GameSession loaded = new LoadGameCommand(week).Execute(legacySave);
 
@@ -647,8 +648,11 @@ namespace NumberDrop.Tests.EditMode
         public void Undo_ExhaustedPerGameLimit_IsRestoredOnRestart()
         {
             GameSession session = NewSession(912UL);
-            Assert.That(session.Drop(0).Accepted, Is.True);
-            Assert.That(session.Undo(), Is.True);
+            for (int i = 0; i < GameSession.DefaultUndoUsesPerGame; i++)
+            {
+                Assert.That(DropAnyValid(session).Accepted, Is.True);
+                Assert.That(session.Undo(), Is.True);
+            }
             Assert.That(session.UndoUsesRemaining, Is.Zero);
             Assert.That(session.Drop(1).Accepted, Is.True);
             Assert.That(session.CanUndo, Is.False);
@@ -700,7 +704,7 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(gameOver.Undo(), Is.True);
             Assert.That(gameOver.IsGameOver, Is.False);
             Assert.That(gameOver.Board.Count, Is.Zero);
-            Assert.That(gameOver.UndoUsesRemaining, Is.Zero);
+            Assert.That(gameOver.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame - 1));
         }
 
         [Test]
@@ -779,12 +783,12 @@ namespace NumberDrop.Tests.EditMode
 
             AssertSessionsEqual(original, loaded);
             Assert.That(loaded.CanUndo, Is.True);
-            Assert.That(loaded.UndoUsesRemaining, Is.EqualTo(1));
-            Assert.That(loaded.UndoCount, Is.EqualTo(1));
+            Assert.That(loaded.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame));
+            Assert.That(loaded.UndoCount, Is.EqualTo(3));
             Assert.That(loaded.Undo(), Is.True);
             Assert.That(original.Undo(), Is.True);
-            Assert.That(loaded.CanUndo, Is.False);
-            Assert.That(loaded.UndoUsesRemaining, Is.Zero);
+            Assert.That(loaded.CanUndo, Is.True);
+            Assert.That(loaded.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame - 1));
             AssertSessionsEqual(original, loaded);
 
             SerializableGameState savedAgain = new SaveGameCommand().Execute(loaded);
@@ -793,9 +797,9 @@ namespace NumberDrop.Tests.EditMode
             Assert.That(nextWeek.Records.WeekId, Is.EqualTo("2026-W31"));
             Assert.That(nextWeek.Records.WeeklyScore, Is.EqualTo(BigInteger.Zero));
             Assert.That(nextWeek.Records.GlobalScore, Is.EqualTo(loaded.Records.GlobalScore));
-            Assert.That(nextWeek.UndoUsesRemaining, Is.Zero);
+            Assert.That(nextWeek.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame - 1));
             Assert.That(nextWeek.Drop(4).Accepted, Is.True);
-            Assert.That(nextWeek.CanUndo, Is.False);
+            Assert.That(nextWeek.CanUndo, Is.True);
         }
 
         [Test]

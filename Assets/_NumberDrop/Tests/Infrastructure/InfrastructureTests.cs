@@ -200,15 +200,18 @@ namespace NumberDrop.Tests.Infrastructure
             Assert.That(
                 restored.UndoCount,
                 Is.EqualTo(GameSession.MaximumUndoHistory));
-            Assert.That(restored.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(restored.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame));
         }
 
         [Test]
         public void Repository_PersistsExhaustedUndoUseAcrossSaveLoad()
         {
             GameSession session = CreateSession();
-            Assert.That(session.Drop(0).Accepted, Is.True);
-            Assert.That(session.Undo(), Is.True);
+            for (int i = 0; i < GameSession.DefaultUndoUsesPerGame; i++)
+            {
+                Assert.That(DropAnyValid(session).Accepted, Is.True);
+                Assert.That(session.Undo(), Is.True);
+            }
             Assert.That(session.UndoUsesRemaining, Is.Zero);
             Assert.That(session.Drop(1).Accepted, Is.True);
             Assert.That(session.CanUndo, Is.False);
@@ -464,11 +467,11 @@ namespace NumberDrop.Tests.Infrastructure
             Assert.That(repository.TryGetResumableSession(GameDifficulty.Normal, out normalLoaded), Is.False);
 
             Assert.That(easyLoaded.Rules.Difficulty, Is.EqualTo(GameDifficulty.Easy));
-            Assert.That(easyLoaded.UndoUsesRemaining, Is.Zero);
+            Assert.That(easyLoaded.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame - 1));
             Assert.That(easyLoaded.Board.Count, Is.EqualTo(easy.Board.Count));
 
             Assert.That(hardLoaded.Rules.Difficulty, Is.EqualTo(GameDifficulty.Hard));
-            Assert.That(hardLoaded.UndoUsesRemaining, Is.EqualTo(1));
+            Assert.That(hardLoaded.UndoUsesRemaining, Is.EqualTo(GameSession.DefaultUndoUsesPerGame));
             Assert.That(hardLoaded.Board.Count, Is.EqualTo(hard.Board.Count));
         }
 

@@ -107,7 +107,7 @@ namespace NumberDrop.Presentation
             BigInteger dailyBest,
             BigInteger weeklyBest,
             BigInteger globalBest,
-            int undoUses = 1)
+            int undoUses = GameRules.MaximumUndoUses)
         {
             _dailyBest = dailyBest;
             _weeklyBest = weeklyBest;

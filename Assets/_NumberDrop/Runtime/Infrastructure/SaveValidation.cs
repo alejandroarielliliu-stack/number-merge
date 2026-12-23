@@ -165,7 +165,7 @@ namespace NumberDrop.Infrastructure
             }
 
             if (legacy.GameState.UndoUsesRemaining < 0 ||
-                legacy.GameState.UndoUsesRemaining > 1)
+                legacy.GameState.UndoUsesRemaining > GameRules.MaximumUndoUses)
             {
                 error = "Version 1 undo counter is invalid.";
                 return false;

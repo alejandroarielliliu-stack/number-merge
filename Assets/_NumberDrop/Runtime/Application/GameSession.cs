@@ -9,7 +9,7 @@ namespace NumberDrop.Application
     public sealed class GameSession
     {
         public const ulong DefaultStream = 0x9E3779B97F4A7C15UL;
-        public const int MaximumUndoHistory = 1;
+        public const int MaximumUndoHistory = GameRules.MaximumUndoUses;
         public const int DefaultUndoUsesPerGame = GameRules.MaximumUndoUses;
 
         private readonly IWeekProvider _weekProvider;
