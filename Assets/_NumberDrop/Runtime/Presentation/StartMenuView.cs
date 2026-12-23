@@ -9,9 +9,12 @@ namespace NumberDrop.Presentation
 {
     public sealed class StartMenuView : OverlayView
     {
-        public static readonly Color EasyColor = new Color(0.157f, 0.635f, 0.251f, 1f);    // #28A240
-        public static readonly Color MediumColor = new Color(1.000f, 0.655f, 0.000f, 1f);  // #FFA700
-        public static readonly Color HardColor = new Color(1.000f, 0.447f, 0.310f, 1f);    // #FF724F
+        public static readonly Color EasyColor = new Color(0.188f, 0.718f, 0.263f, 1f);      // #30B743
+        public static readonly Color MediumColor = new Color(0.996f, 0.659f, 0.024f, 1f);    // #FEA806
+        public static readonly Color HardColor = new Color(1.000f, 0.369f, 0.341f, 1f);      // #FF5E57
+        public static readonly Color EasyDotColor = new Color(0.153f, 0.565f, 0.204f, 1f);   // #279034
+        public static readonly Color MediumDotColor = new Color(0.792f, 0.518f, 0.004f, 1f); // #CA8401
+        public static readonly Color HardDotColor = new Color(0.800f, 0.294f, 0.271f, 1f);   // #CC4B45
 
         [Header("Slider & Controls")]
         [SerializeField] private Slider difficultySlider;
@@ -29,6 +32,9 @@ namespace NumberDrop.Presentation
 
         [Header("Animated Mascot")]
         [SerializeField] private RectTransform mascotRoot;
+        [SerializeField] private Image mascotEasyImage;
+        [SerializeField] private Image mascotMediumImage;
+        [SerializeField] private Image mascotHardImage;
         [SerializeField] private Image mascotFaceImage;
         [SerializeField] private RectTransform leftEar;
         [SerializeField] private RectTransform rightEar;
@@ -79,6 +85,23 @@ namespace NumberDrop.Presentation
             mediumLabel = medium;
             hardLabel = hard;
             labelStepHeight = Mathf.Max(32f, stepHeight);
+        }
+
+        public void ConfigureMascotSprites(
+            RectTransform root,
+            Image easyImage,
+            Image mediumImage,
+            Image hardImage)
+        {
+            mascotRoot = root;
+            mascotEasyImage = easyImage;
+            mascotMediumImage = mediumImage;
+            mascotHardImage = hardImage;
+            if (mascotRoot != null)
+            {
+                _mascotBasePos = mascotRoot.anchoredPosition;
+                _hasMascotBasePos = true;
+            }
         }
 
         public void ConfigureMascot(
@@ -237,13 +260,14 @@ namespace NumberDrop.Presentation
         {
             t = Mathf.Clamp01(t);
             Color accent = EvaluateDifficultyColor(t);
+            Color dotAccent = EvaluateKnobDotColor(t);
 
             if (sliderFillImage != null)
             {
                 sliderFillImage.gameObject.SetActive(t > 0.03f);
                 sliderFillImage.color = accent;
             }
-            if (sliderThumbInnerImage != null) sliderThumbInnerImage.color = accent;
+            if (sliderThumbInnerImage != null) sliderThumbInnerImage.color = dotAccent;
             if (playButtonImage != null) playButtonImage.color = accent;
             if (sliderFillRect != null)
             {
@@ -262,23 +286,35 @@ namespace NumberDrop.Presentation
             if (easyLabel != null)
             {
                 Color c = EasyColor;
-                c.a = Mathf.Clamp01(1f - t * 2.2f);
+                c.a = Mathf.Clamp01(1f - t * 2.4f);
                 easyLabel.color = c;
             }
             if (mediumLabel != null)
             {
                 Color c = MediumColor;
-                c.a = Mathf.Clamp01(1f - Mathf.Abs(t - 0.5f) * 2.4f);
+                c.a = Mathf.Clamp01(1f - Mathf.Abs(t - 0.5f) * 2.6f);
                 mediumLabel.color = c;
             }
             if (hardLabel != null)
             {
                 Color c = HardColor;
-                c.a = Mathf.Clamp01((t - 0.55f) * 2.2f);
+                c.a = Mathf.Clamp01((t - 0.55f) * 2.4f);
                 hardLabel.color = c;
             }
 
-            // Animated mascot face & ears/horns morph
+            // Crisp SDF vector mascot crossfade between Easy / Medium / Hard
+            if (mascotEasyImage != null || mascotMediumImage != null || mascotHardImage != null)
+            {
+                float easyAlpha = Mathf.Clamp01(1f - t * 2.4f);
+                float medAlpha = Mathf.Clamp01(1f - Mathf.Abs(t - 0.5f) * 2.5f);
+                float hardAlpha = Mathf.Clamp01((t - 0.55f) * 2.4f);
+                SetMascotSpriteState(mascotEasyImage, easyAlpha);
+                SetMascotSpriteState(mascotMediumImage, medAlpha);
+                SetMascotSpriteState(mascotHardImage, hardAlpha);
+                return;
+            }
+
+            // Fallback primitive mascot morph (if sprite images are unassigned)
             if (mascotFaceImage != null) mascotFaceImage.color = accent;
 
             float earT = Mathf.Clamp01((t - 0.45f) / 0.55f);
@@ -333,12 +369,31 @@ namespace NumberDrop.Presentation
             }
         }
 
+        private static void SetMascotSpriteState(Image img, float alpha)
+        {
+            if (img == null) return;
+            bool visible = alpha > 0.01f;
+            if (img.gameObject.activeSelf != visible) img.gameObject.SetActive(visible);
+            if (!visible) return;
+            img.color = new Color(1f, 1f, 1f, alpha);
+            float scale = Mathf.Lerp(0.92f, 1f, alpha);
+            img.rectTransform.localScale = Vector3.one * scale;
+        }
+
         public static Color EvaluateDifficultyColor(float normalized)
         {
             float t = Mathf.Clamp01(normalized);
             return t <= 0.5f
                 ? Color.Lerp(EasyColor, MediumColor, t * 2f)
                 : Color.Lerp(MediumColor, HardColor, (t - 0.5f) * 2f);
+        }
+
+        public static Color EvaluateKnobDotColor(float normalized)
+        {
+            float t = Mathf.Clamp01(normalized);
+            return t <= 0.5f
+                ? Color.Lerp(EasyDotColor, MediumDotColor, t * 2f)
+                : Color.Lerp(MediumDotColor, HardDotColor, (t - 0.5f) * 2f);
         }
 
         public static Color GetDifficultyColor(GameDifficulty difficulty)

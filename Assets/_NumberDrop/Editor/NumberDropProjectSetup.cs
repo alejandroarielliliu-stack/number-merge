@@ -47,6 +47,10 @@ namespace NumberDrop.Editor
         public const string HollowSquareSpritePath = "Assets/_NumberDrop/Art/Generated/HollowSquare.png";
         public const string TilePrestigeBorderSpritePath = "Assets/_NumberDrop/Art/Generated/TilePrestigeBorder.png";
         public const string UndoCircleSpritePath = "Assets/_NumberDrop/Art/Generated/UndoButtonCircle.png";
+        public const string MenuHeaderBackdropSpritePath = "Assets/_NumberDrop/Art/Generated/MenuHeaderBackdrop.png";
+        public const string MascotEasySpritePath = "Assets/_NumberDrop/Art/Generated/MascotEasy.png";
+        public const string MascotMediumSpritePath = "Assets/_NumberDrop/Art/Generated/MascotMedium.png";
+        public const string MascotHardSpritePath = "Assets/_NumberDrop/Art/Generated/MascotHard.png";
         public const string FontsFolder = "Assets/_NumberDrop/Fonts";
         public const string UiFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
         public const string DigitFontSourcePath = FontsFolder + "/Montserrat-Black.ttf";
@@ -69,6 +73,11 @@ namespace NumberDrop.Editor
         private static Sprite _hollowSquareSprite;
         private static Sprite _tilePrestigeBorderSprite;
         private static Sprite _undoCircleSprite;
+        private static Sprite _menuHeaderBackdropSprite;
+        private static Sprite _mascotEasySprite;
+        private static Sprite _mascotMediumSprite;
+        private static Sprite _mascotHardSprite;
+        private static TMP_FontAsset _cleanBodyFont;
 
         private static bool _suppressDialogs;
 
@@ -98,6 +107,12 @@ namespace NumberDrop.Editor
             _hollowSquareSprite = EnsureHollowSquareSprite(report);
             _tilePrestigeBorderSprite = EnsureTilePrestigeBorderSprite(report);
             _undoCircleSprite = EnsureUndoCircleSprite(report);
+            _menuHeaderBackdropSprite = EnsureMenuHeaderBackdropSprite(report);
+            _mascotEasySprite = EnsureMascotSprite(MascotEasySpritePath, 0, report);
+            _mascotMediumSprite = EnsureMascotSprite(MascotMediumSpritePath, 1, report);
+            _mascotHardSprite = EnsureMascotSprite(MascotHardSpritePath, 2, report);
+            _cleanBodyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
             EnsureAudioClips(gameConfig.Audio, report);
             TileView tilePrefab = BuildTilePrefab(tileSprite, gameConfig.VisualTheme, report);
             BuildBootScene(gameConfig, report);
@@ -711,27 +726,266 @@ namespace NumberDrop.Editor
 
         private static Sprite EnsureGearIconSprite(List<string> report)
         {
-            const int size = 64;
+            // Bold chunky 6-tooth arcade gear matching reference menu header
+            const int size = 96;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            Vector2 center = new Vector2(32f, 32f);
+            Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
-                    Vector2 v = p - center;
-                    float r = v.magnitude;
-                    float angle = Mathf.Atan2(v.y, v.x);
-                    float toothWave = Mathf.Cos(angle * 8f);
-                    float outerR = 19.5f + Mathf.Clamp01((toothWave - 0.15f) / 0.45f) * 5.8f;
-                    float outerAlpha = Mathf.Clamp01(outerR + 0.8f - r);
-                    float holeAlpha = Mathf.Clamp01(r - (9.2f - 0.8f));
-                    float a = Mathf.Min(outerAlpha, holeAlpha);
-                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    float aSum = 0f;
+                    for (int sy = 0; sy < 2; sy++)
+                    {
+                        for (int sx = 0; sx < 2; sx++)
+                        {
+                            Vector2 p = new Vector2(x + 0.25f + sx * 0.5f, y + 0.25f + sy * 0.5f) - center;
+                            float r = p.magnitude;
+                            float angle = Mathf.Atan2(p.y, p.x);
+                            // 6 chunky rounded rectangular teeth
+                            float toothAngle = Mathf.Repeat(angle + Mathf.PI / 6f, Mathf.PI / 3f) - Mathf.PI / 6f;
+                            float cosT = Mathf.Cos(toothAngle);
+                            float sinT = Mathf.Abs(Mathf.Sin(toothAngle));
+                            float px = r * cosT;
+                            float py = r * sinT;
+                            // Rounded tooth box: x in [20..38], |y| <= 8.5, corner r = 4.2
+                            float dx = Mathf.Max(px - 34.5f, 0f);
+                            float dy = Mathf.Max(py - 5.2f, 0f);
+                            float dTooth = Mathf.Sqrt(dx * dx + dy * dy) - 4.2f;
+                            if (px < 20f) dTooth = 99f;
+                            float dBody = r - 28.5f;
+                            float dOuter = Mathf.Min(dBody, dTooth);
+                            float outerAlpha = Mathf.Clamp01(0.75f - dOuter);
+                            float holeAlpha = Mathf.Clamp01(r - 12.2f);
+                            aSum += Mathf.Min(outerAlpha, holeAlpha);
+                        }
+                    }
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, aSum * 0.25f));
                 }
             }
-            report.Add("Generated crisp 8-tooth settings gear icon sprite.");
+            report.Add("Generated bold 6-tooth arcade settings gear icon sprite.");
             return SaveGeneratedSprite(IconGearSpritePath, tex, size);
+        }
+
+        private static Sprite EnsureMenuHeaderBackdropSprite(List<string> report)
+        {
+            // Subtle dark-teal scrim with softly blurred colorful Number Drop tile silhouettes (matches reference header)
+            const int w = 256;
+            const int h = 192;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            Color topBg = new Color(0.086f, 0.137f, 0.165f, 1f);    // #16232A
+            Color botBg = new Color(0.114f, 0.149f, 0.173f, 1f);    // #1D262C
+
+            // Soft translucent tile blocks in background mosaic (x0, y0, x1, y1, color, alpha)
+            Vector4[] rects =
+            {
+                new Vector4( 80f, 108f, 148f, 176f), // purple 4 (upper mid)
+                new Vector4( 78f,  34f, 148f, 102f), // warm peach 64 (lower mid)
+                new Vector4(154f,  60f, 224f, 128f), // green 16 (right)
+                new Vector4(230f,  20f, 260f,  92f), // green edge
+                new Vector4(  4f,  10f,  72f,  32f), // cyan bottom-left sliver
+                new Vector4( 78f,   0f, 148f,  28f), // coral bottom-mid sliver
+                new Vector4(154f,   0f, 224f,  28f), // yellow bottom-right sliver
+                new Vector4(230f,   0f, 260f,  28f)  // cyan edge sliver
+            };
+            Color[] colors =
+            {
+                new Color(0.46f, 0.36f, 0.72f, 0.13f),
+                new Color(0.86f, 0.56f, 0.32f, 0.14f),
+                new Color(0.32f, 0.68f, 0.34f, 0.12f),
+                new Color(0.28f, 0.64f, 0.38f, 0.10f),
+                new Color(0.24f, 0.62f, 0.86f, 0.16f),
+                new Color(0.86f, 0.34f, 0.36f, 0.16f),
+                new Color(0.92f, 0.72f, 0.14f, 0.16f),
+                new Color(0.22f, 0.56f, 0.78f, 0.15f)
+            };
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1);
+                Color rowBase = Color.Lerp(botBg, topBg, ny);
+                for (int x = 0; x < w; x++)
+                {
+                    Color c = rowBase;
+                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                    for (int i = 0; i < rects.Length; i++)
+                    {
+                        Vector4 r = rects[i];
+                        const float corner = 10f;
+                        float cx = Mathf.Clamp(p.x, r.x + corner, r.z - corner);
+                        float cy = Mathf.Clamp(p.y, r.y + corner, r.w - corner);
+                        float d = Vector2.Distance(p, new Vector2(cx, cy)) - corner;
+                        // Soft 4px Gaussian-like feather
+                        float mask = Mathf.Clamp01((2.5f - d) / 5.0f);
+                        if (mask > 0f)
+                        {
+                            float a = colors[i].a * mask;
+                            c = Color.Lerp(c, new Color(colors[i].r, colors[i].g, colors[i].b, 1f), a);
+                        }
+                    }
+                    // Subtle top vignette so title stays ultra crisp
+                    float topShade = Mathf.SmoothStep(0.75f, 1.0f, ny) * 0.22f;
+                    c = Color.Lerp(c, new Color(0.06f, 0.08f, 0.10f, 1f), topShade);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            report.Add("Generated subtle blurred tile-mosaic header backdrop sprite.");
+            return SaveGeneratedSprite(MenuHeaderBackdropSpritePath, tex, 64f);
+        }
+
+        private static Sprite EnsureMascotSprite(string path, int difficultyMode, List<string> report)
+        {
+            // 256x256 4x-supersampled SDF vector mascot emblem matching reference Easy/Medium/Hard icons pixel-for-pixel
+            const int size = 256;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color haloColor = new Color(0.220f, 0.216f, 0.231f, 1f);   // #38373B thick outer gray silhouette
+            Color blackColor = new Color(0.012f, 0.012f, 0.020f, 1f);  // #030305 bold inner stroke & features
+            Color faceColor = difficultyMode == 0
+                ? StartMenuView.EasyColor
+                : (difficultyMode == 1 ? StartMenuView.MediumColor : StartMenuView.HardColor);
+
+            // Normalized coordinate space: [-1, 1] x [-1, 1], center slightly lowered on Hard so horns fit cleanly
+            Vector2 headCenter = difficultyMode == 2 ? new Vector2(0f, -0.07f) : Vector2.zero;
+            const float rFace = 0.54f;
+            const float rBlack = 0.69f;
+            const float rHalo = 0.86f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Color accum = Color.clear;
+                    for (int sy = 0; sy < 2; sy++)
+                    {
+                        for (int sx = 0; sx < 2; sx++)
+                        {
+                            float u = ((x + 0.25f + sx * 0.5f) / size) * 2f - 1f;
+                            float v = ((y + 0.25f + sy * 0.5f) / size) * 2f - 1f;
+                            Vector2 p = new Vector2(u, v) - headCenter;
+
+                            // 1. Head + optional demon horns SDF
+                            float dHeadFace = p.magnitude - rFace;
+                            float dHeadBlack = p.magnitude - rBlack;
+                            float dHeadHalo = p.magnitude - rHalo;
+
+                            if (difficultyMode == 2)
+                            {
+                                // Symmetrical chunky curved demon horns extending up-outward at +-43 deg
+                                Vector2 pm = new Vector2(Mathf.Abs(p.x), p.y);
+                                // Two-segment gently curved horn capsule
+                                float dHorn1 = DistanceToSegment(pm, new Vector2(0.34f, 0.36f), new Vector2(0.54f, 0.56f)) - 0.155f;
+                                float dHorn2 = DistanceToSegment(pm, new Vector2(0.54f, 0.56f), new Vector2(0.65f, 0.72f)) - 0.130f;
+                                float dHornBlack = Mathf.Min(dHorn1, dHorn2);
+                                float dHornHalo = dHornBlack - 0.155f;
+                                dHeadBlack = Mathf.Min(dHeadBlack, dHornBlack);
+                                dHeadHalo = Mathf.Min(dHeadHalo, dHornHalo);
+                            }
+
+                            // Soft anti-alias edge width
+                            const float aa = 0.012f;
+                            float haloMask = Mathf.Clamp01(0.5f - dHeadHalo / aa);
+                            if (haloMask <= 0f) continue;
+
+                            Color sample = new Color(haloColor.r, haloColor.g, haloColor.b, haloMask);
+                            float blackMask = Mathf.Clamp01(0.5f - dHeadBlack / aa);
+                            if (blackMask > 0f)
+                                sample = Color.Lerp(sample, new Color(blackColor.r, blackColor.g, blackColor.b, haloMask), blackMask);
+
+                            float faceMask = Mathf.Clamp01(0.5f - dHeadFace / aa);
+                            if (faceMask > 0f)
+                            {
+                                Color fCol = faceColor;
+                                // Draw expressive eyes, eyelids, glints, and mouth inside the face
+                                Vector2 pm = new Vector2(Mathf.Abs(p.x), p.y);
+
+                                if (difficultyMode == 0)
+                                {
+                                    // EASY: cute big round eyes with soft smile cheek cutout + large white specular catchlights + tilted happy open grin
+                                    float dEye = Vector2.Distance(pm, new Vector2(0.225f, 0.055f)) - 0.150f;
+                                    // Soft happy cheek indentation under eye
+                                    float dCheek = Vector2.Distance(pm, new Vector2(0.235f, -0.145f)) - 0.115f;
+                                    float eyeMask = Mathf.Clamp01(0.5f - Mathf.Max(dEye, -dCheek) / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, eyeMask);
+
+                                    // Big crisp white eye catchlight + secondary sparkle
+                                    float dGlint1 = Vector2.Distance(p, new Vector2(-0.185f, 0.105f)) - 0.048f;
+                                    float dGlint2 = Vector2.Distance(p, new Vector2( 0.265f, 0.105f)) - 0.048f;
+                                    float dGlint3 = Vector2.Distance(p, new Vector2(-0.265f, 0.035f)) - 0.020f;
+                                    float dGlint4 = Vector2.Distance(p, new Vector2( 0.185f, 0.035f)) - 0.020f;
+                                    float glintMask = Mathf.Clamp01(0.5f - Mathf.Min(Mathf.Min(dGlint1, dGlint2), Mathf.Min(dGlint3, dGlint4)) / aa) * eyeMask;
+                                    fCol = Color.Lerp(fCol, Color.white, glintMask);
+
+                                    // Cute asymmetric tilted D-grin
+                                    Vector2 mp = p - new Vector2(-0.04f, -0.21f);
+                                    float ca = Mathf.Cos(0.20f); float sa = Mathf.Sin(0.20f);
+                                    Vector2 mr = new Vector2(mp.x * ca - mp.y * sa, mp.x * sa + mp.y * ca);
+                                    float dSmileArc = Vector2.Distance(mr, new Vector2(0f, 0.10f)) - 0.21f;
+                                    float dSmileInner = 0.12f - Vector2.Distance(mr, new Vector2(0f, 0.12f));
+                                    float dSmileTop = mr.y - 0.025f;
+                                    float dSmileSide = Mathf.Abs(mr.x) - 0.175f;
+                                    float dMouth = Mathf.Max(Mathf.Max(dSmileArc, dSmileInner), Mathf.Max(dSmileTop, dSmileSide));
+                                    float mouthMask = Mathf.Clamp01(0.5f - dMouth / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, mouthMask);
+                                }
+                                else if (difficultyMode == 1)
+                                {
+                                    // MEDIUM: determined half-moon eyes sliced by confident slightly-angled brows + glints + bold confident smirk
+                                    float dEye = Vector2.Distance(pm, new Vector2(0.220f, 0.045f)) - 0.155f;
+                                    float lidLine = pm.y - (0.045f + 0.22f * pm.x); // gently angled inward V-brow
+                                    float eyeMask = Mathf.Clamp01(0.5f - Mathf.Max(dEye, lidLine) / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, eyeMask);
+
+                                    float dGlintL = Vector2.Distance(p, new Vector2(-0.265f, 0.085f)) - 0.042f;
+                                    float dGlintR = Vector2.Distance(p, new Vector2( 0.185f, 0.085f)) - 0.042f;
+                                    float glintMask = Mathf.Clamp01(0.5f - Mathf.Min(dGlintL, dGlintR) / aa) * eyeMask;
+                                    fCol = Color.Lerp(fCol, Color.white, glintMask);
+
+                                    // Bold thick slightly-curved confident mouth
+                                    float dMouth = Mathf.Abs(Vector2.Distance(p, new Vector2(0f, 0.18f)) - 0.44f) - 0.050f;
+                                    float dMouthCap = Mathf.Max(dMouth, Mathf.Abs(p.x) - 0.155f);
+                                    float dEnds = Mathf.Min(
+                                        Vector2.Distance(p, new Vector2(-0.155f, -0.232f)),
+                                        Vector2.Distance(p, new Vector2( 0.155f, -0.232f))) - 0.050f;
+                                    float mouthMask = Mathf.Clamp01(0.5f - Mathf.Min(dMouthCap, dEnds) / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, mouthMask);
+                                }
+                                else
+                                {
+                                    // HARD: fierce V-angled eyebrows slicing chunky black eyes + clear white glints + cocky tilted devil smirk
+                                    float dEye = Vector2.Distance(pm, new Vector2(0.220f, 0.015f)) - 0.165f;
+                                    float lidLine = pm.y - (0.042f + 0.42f * pm.x); // sharp devil V-angle leaving chunky full eyes!
+                                    float eyeMask = Mathf.Clamp01(0.5f - Mathf.Max(dEye, lidLine) / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, eyeMask);
+
+                                    float dGlintL = Vector2.Distance(p, new Vector2(-0.270f, 0.068f)) - 0.044f;
+                                    float dGlintR = Vector2.Distance(p, new Vector2( 0.180f, 0.068f)) - 0.044f;
+                                    float glintMask = Mathf.Clamp01(0.5f - Mathf.Min(dGlintL, dGlintR) / aa) * eyeMask;
+                                    fCol = Color.Lerp(fCol, Color.white, glintMask);
+
+                                    // Cocky tilted devil smirk rising to the right
+                                    Vector2 mp = p - new Vector2(0.06f, -0.235f);
+                                    float ca = Mathf.Cos(-0.30f); float sa = Mathf.Sin(-0.30f);
+                                    Vector2 mr = new Vector2(mp.x * ca - mp.y * sa, mp.x * sa + mp.y * ca);
+                                    float dMouth = Mathf.Abs(Vector2.Distance(mr, new Vector2(0f, 0.24f)) - 0.26f) - 0.052f;
+                                    float dMouthClip = Mathf.Max(dMouth, Mathf.Abs(mr.x) - 0.145f);
+                                    float dCaps = Mathf.Min(
+                                        Vector2.Distance(mr, new Vector2(-0.145f, 0.024f)),
+                                        Vector2.Distance(mr, new Vector2( 0.145f, 0.024f))) - 0.052f;
+                                    float mouthMask = Mathf.Clamp01(0.5f - Mathf.Min(dMouthClip, dCaps) / aa);
+                                    fCol = Color.Lerp(fCol, blackColor, mouthMask);
+                                }
+
+                                sample = Color.Lerp(sample, new Color(fCol.r, fCol.g, fCol.b, haloMask), faceMask);
+                            }
+
+                            accum += sample;
+                        }
+                    }
+                    tex.SetPixel(x, y, accum * 0.25f);
+                }
+            }
+            report.Add("Generated 256x256 SDF vector mascot sprite: " + Path.GetFileName(path) + ".");
+            return SaveGeneratedSprite(path, tex, size);
         }
 
         private static Sprite EnsureSmileIconSprite(List<string> report)
@@ -1813,9 +2067,9 @@ namespace NumberDrop.Editor
             out GameOverView gameOver, out Button gameOverUndo, out Button newGame, out Button gameOverSettings,
             out SettingsView settings, out Dictionary<string, Button> settingsButtons)
         {
-            BuildStartMenuOverlay(root, rounded, circle, theme, out startMenu, out menuPlay, out menuHelp, out menuSettings);
-            BuildContinueOverlay(root, rounded, theme, out continueView, out continueRestart, out continueResume);
-            BuildQuickHelpOverlay(root, rounded, theme, out quickHelp, out quickHelpClose);
+            BuildStartMenuOverlay(root, rounded, tileSprite, circle, theme, out startMenu, out menuPlay, out menuHelp, out menuSettings);
+            BuildContinueOverlay(root, rounded, tileSprite, theme, out continueView, out continueRestart, out continueResume);
+            BuildQuickHelpOverlay(root, rounded, tileSprite, circle, theme, out quickHelp, out quickHelpClose);
 
             GameObject pauseObject = BuildOverlay(root, "PauseOverlay", "PAUSA", rounded, theme, out GameObject pausePanel);
             pause = EnsureSingleComponent<PauseView>(pauseObject, null);
@@ -1842,8 +2096,10 @@ namespace NumberDrop.Editor
             RemoveDirectChild(restartPanel, "Subtitle", null);
             restart = EnsureSingleComponent<RestartConfirmationView>(restartObject, null);
             restart.ConfigureOverlay(restartObject.GetComponent<CanvasGroup>(), restartPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
-            restartConfirm = CreateButton(restartPanel, "ConfirmButton", "REINICIAR", rounded, theme, ButtonStyle.Danger, new Vector2(0.05f, 0.18f), new Vector2(0.475f, 0.37f));
-            restartCancel = CreateButton(restartPanel, "CancelButton", "CONTINUAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.525f, 0.18f), new Vector2(0.95f, 0.37f));
+            restartConfirm = CreateButton(restartPanel, "ConfirmButton", "REINICIAR", tileSprite, theme, ButtonStyle.Danger, new Vector2(0.05f, 0.18f), new Vector2(0.475f, 0.36f));
+            StyleArcadeRectButton(restartConfirm, StartMenuView.HardColor, 18.5f);
+            restartCancel = CreateButton(restartPanel, "CancelButton", "CONTINUAR", tileSprite, theme, ButtonStyle.Primary, new Vector2(0.525f, 0.18f), new Vector2(0.95f, 0.36f));
+            StyleArcadeRectButton(restartCancel, StartMenuView.EasyColor, 18.5f);
 
             // Game Over: 3-phase reference sequence (hollow/solid grey square rain over desaturated board -> warm rose-mauve card + cream card + mini mascot + popping crown + 3 trophy pills)
             GameObject gameOverObject = EnsureChild(root, "GameOverOverlay", true, null);
@@ -2091,6 +2347,7 @@ namespace NumberDrop.Editor
         private static void BuildStartMenuOverlay(
             GameObject root,
             Sprite rounded,
+            Sprite tileSprite,
             Sprite circle,
             VisualTheme theme,
             out StartMenuView startMenu,
@@ -2102,108 +2359,82 @@ namespace NumberDrop.Editor
             StretchToParent(overlay.GetComponent<RectTransform>());
             Image scrim = EnsureSingleComponent<Image>(overlay, null);
             scrim.sprite = null;
-            scrim.color = new Color(0.086f, 0.094f, 0.125f, 1f);
+            scrim.color = new Color(0.129f, 0.125f, 0.137f, 1f); // #212023 exact reference lower charcoal
             scrim.raycastTarget = true;
             CanvasGroup group = EnsureSingleComponent<CanvasGroup>(overlay, null);
 
-            // Lower solid charcoal sheet dividing the screen right through the mascot center (matches reference 01-03)
+            // Top blurred tile-mosaic header banner (MUST stay behind title, description & mascot!)
+            GameObject topBanner = EnsureChild(overlay, "TopHeaderBackdrop", true, null);
+            SetAnchors(topBanner, new Vector2(0f, 0.642f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero);
+            Image topBannerImg = EnsureSingleComponent<Image>(topBanner, null);
+            topBannerImg.sprite = _menuHeaderBackdropSprite;
+            topBannerImg.type = Image.Type.Simple;
+            topBannerImg.color = Color.white;
+            topBannerImg.raycastTarget = false;
+            topBanner.transform.SetAsFirstSibling();
+
+            // Lower solid matte charcoal sheet dividing cleanly right through the mascot center
             GameObject sheet = EnsureChild(overlay, "LowerSheet", true, null);
-            SetAnchors(sheet, new Vector2(0f, 0f), new Vector2(1f, 0.618f), Vector2.zero, Vector2.zero);
+            SetAnchors(sheet, new Vector2(0f, 0f), new Vector2(1f, 0.644f), Vector2.zero, Vector2.zero);
             Image sheetImage = EnsureSingleComponent<Image>(sheet, null);
             sheetImage.sprite = null;
-            sheetImage.color = new Color(0.118f, 0.122f, 0.138f, 1f);
+            sheetImage.color = new Color(0.129f, 0.125f, 0.137f, 1f); // #212023 exact reference charcoal
             sheetImage.raycastTarget = false;
+            sheet.transform.SetSiblingIndex(1);
 
-            // Header bar: Title + Gear Settings button
-            TMP_Text title = CreatePositionedText(overlay, "MenuTitle", "NUMBER DROP", 31f, TextAlignmentOptions.Center,
-                new Vector2(0.14f, 0.892f), new Vector2(0.86f, 0.954f), Color.white);
-            title.fontStyle = FontStyles.Bold;
-            title.characterSpacing = 0.8f;
+            // Header bar: crisp condensed NUMBER DROP title + bold 6-tooth Settings gear
+            TMP_Text title = CreatePositionedText(overlay, "MenuTitle", "NUMBER DROP", 33f, TextAlignmentOptions.Center,
+                new Vector2(0.08f, 0.888f), new Vector2(0.84f, 0.954f), Color.white);
+            if (theme.DigitFont != null) title.font = theme.DigitFont;
+            title.fontStyle = FontStyles.Normal; // No synthetic double-bold on Black font!
+            title.rectTransform.localScale = new Vector3(0.88f, 1f, 1f);
+            title.characterSpacing = 1.2f;
+            title.transform.SetSiblingIndex(2);
 
             settingsButton = CreateIconButton(overlay, "MenuSettingsButton", "", circle, theme,
-                new Color(0.067f, 0.071f, 0.090f, 0.82f), Color.white,
-                new Vector2(0.855f, 0.898f), new Vector2(0.968f, 0.948f), 22f);
-            ConfigureSpriteIcon(settingsButton.gameObject, _iconGearSprite, Color.white, 0.66f);
+                new Color(0.06f, 0.08f, 0.10f, 0.45f), Color.white,
+                new Vector2(0.842f, 0.892f), new Vector2(0.968f, 0.952f), 22f);
+            ConfigureSpriteIcon(settingsButton.gameObject, _iconGearSprite, Color.white, 0.78f);
+            settingsButton.transform.SetSiblingIndex(3);
 
+            // Clean readable sans-serif description (LiberationSans Bold — airy & crisp, NEVER bloated!)
             TMP_Text description = CreatePositionedText(
                 overlay,
                 "MenuDescription",
                 "Gana puntos dejando caer bloques sobre otros bloques con el mismo número para combinarlos en números más grandes. ¡El juego termina cuando los bloques llegan a la cima!",
-                15.5f,
+                18.5f,
                 TextAlignmentOptions.Center,
-                new Vector2(0.07f, 0.725f),
-                new Vector2(0.93f, 0.882f),
-                new Color(0.95f, 0.96f, 0.98f, 0.96f));
+                new Vector2(0.05f, 0.735f),
+                new Vector2(0.95f, 0.880f),
+                new Color(0.97f, 0.98f, 0.99f, 0.98f));
+            if (_cleanBodyFont != null) description.font = _cleanBodyFont;
             description.fontStyle = FontStyles.Bold;
             description.textWrappingMode = TextWrappingModes.Normal;
             description.enableAutoSizing = true;
-            description.fontSizeMin = 12f;
-            description.fontSizeMax = 16.5f;
-            description.lineSpacing = 4f;
+            description.fontSizeMin = 14f;
+            description.fontSizeMax = 18.5f;
+            description.lineSpacing = 5f;
+            description.characterSpacing = -0.2f;
+            description.transform.SetSiblingIndex(4);
 
-            // Animated Mascot centered right on the sheet divide
+            // Vector-sharp SDF Mascot emblem centered right on the sheet divide (clean up old primitive children)
             GameObject mascotObj = EnsureChild(overlay, "MascotRoot", true, null);
             RectTransform mascotRect = mascotObj.GetComponent<RectTransform>();
-            mascotRect.anchorMin = mascotRect.anchorMax = new Vector2(0.5f, 0.618f);
-            mascotRect.sizeDelta = new Vector2(126f, 126f);
+            mascotRect.anchorMin = mascotRect.anchorMax = new Vector2(0.5f, 0.630f);
+            mascotRect.sizeDelta = new Vector2(148f, 148f);
             mascotRect.anchoredPosition = Vector2.zero;
+            mascotObj.transform.SetAsLastSibling();
+            string[] legacyMascotParts = { "LeftEar", "RightEar", "OuterHalo", "BlackRing", "Face" };
+            for (int i = 0; i < legacyMascotParts.Length; i++)
+                RemoveDirectChild(mascotObj, legacyMascotParts[i], null);
 
-            RectTransform leftEar = BuildMascotEar(mascotObj, "LeftEar", circle, new Vector2(-38f, 38f), 42f);
-            RectTransform rightEar = BuildMascotEar(mascotObj, "RightEar", circle, new Vector2(38f, 38f), -42f);
+            Image mascotEasyImg = CreateMascotSpriteLayer(mascotObj, "MascotEasySprite", _mascotEasySprite);
+            Image mascotMedImg = CreateMascotSpriteLayer(mascotObj, "MascotMediumSprite", _mascotMediumSprite);
+            Image mascotHardImg = CreateMascotSpriteLayer(mascotObj, "MascotHardSprite", _mascotHardSprite);
 
-            GameObject outerHalo = EnsureChild(mascotObj, "OuterHalo", true, null);
-            RectTransform outerHaloRect = outerHalo.GetComponent<RectTransform>();
-            outerHaloRect.anchorMin = outerHaloRect.anchorMax = new Vector2(0.5f, 0.5f);
-            outerHaloRect.sizeDelta = new Vector2(118f, 118f);
-            outerHaloRect.anchoredPosition = Vector2.zero;
-            Image outerHaloImg = EnsureSingleComponent<Image>(outerHalo, null);
-            outerHaloImg.sprite = circle;
-            outerHaloImg.color = new Color(0.215f, 0.222f, 0.242f, 1f);
-            outerHaloImg.raycastTarget = false;
-
-            GameObject blackRing = EnsureChild(mascotObj, "BlackRing", true, null);
-            RectTransform blackRingRect = blackRing.GetComponent<RectTransform>();
-            blackRingRect.anchorMin = blackRingRect.anchorMax = new Vector2(0.5f, 0.5f);
-            blackRingRect.sizeDelta = new Vector2(98f, 98f);
-            blackRingRect.anchoredPosition = Vector2.zero;
-            Image blackRingImg = EnsureSingleComponent<Image>(blackRing, null);
-            blackRingImg.sprite = circle;
-            blackRingImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
-            blackRingImg.raycastTarget = false;
-
-            GameObject faceObj = EnsureChild(mascotObj, "Face", true, null);
-            RectTransform faceRect = faceObj.GetComponent<RectTransform>();
-            faceRect.anchorMin = faceRect.anchorMax = new Vector2(0.5f, 0.5f);
-            faceRect.sizeDelta = new Vector2(76f, 76f);
-            faceRect.anchoredPosition = Vector2.zero;
-            Image faceImg = EnsureSingleComponent<Image>(faceObj, null);
-            faceImg.sprite = circle;
-            faceImg.color = StartMenuView.MediumColor;
-            faceImg.raycastTarget = false;
-
-            // Mask facial features cleanly inside the face circle
-            GameObject faceFeatures = EnsureChild(faceObj, "Features", true, null);
-            StretchToParent(faceFeatures.GetComponent<RectTransform>());
-            RectTransform leftEyeGlint = BuildMascotEye(faceFeatures, "LeftEye", circle, new Vector2(-15f, 1f));
-            RectTransform rightEyeGlint = BuildMascotEye(faceFeatures, "RightEye", circle, new Vector2(15f, 1f));
-            RectTransform leftBrow = BuildMascotBrow(faceFeatures, "LeftBrow", new Vector2(-15f, 12f), -12f);
-            RectTransform rightBrow = BuildMascotBrow(faceFeatures, "RightBrow", new Vector2(15f, 12f), 12f);
-
-            GameObject mouthObj = EnsureChild(faceFeatures, "Mouth", true, null);
-            RectTransform mouthRect = mouthObj.GetComponent<RectTransform>();
-            mouthRect.anchorMin = mouthRect.anchorMax = new Vector2(0.5f, 0.5f);
-            mouthRect.sizeDelta = new Vector2(30f, 15f);
-            mouthRect.anchoredPosition = new Vector2(0f, -15f);
-            Image mouthImg = EnsureSingleComponent<Image>(mouthObj, null);
-            mouthImg.sprite = _iconSmileSprite;
-            mouthImg.type = Image.Type.Simple;
-            mouthImg.preserveAspect = true;
-            mouthImg.color = new Color(0.03f, 0.035f, 0.045f, 1f);
-            mouthImg.raycastTarget = false;
-
-            // Rolling Difficulty Label inside RectMask2D
+            // Rolling Difficulty Label inside RectMask2D (crisp tall condensed style — no double-bold bloat!)
             GameObject labelViewport = EnsureChild(overlay, "DifficultyLabelViewport", true, null);
-            SetAnchors(labelViewport, new Vector2(0.14f, 0.458f), new Vector2(0.86f, 0.525f), Vector2.zero, Vector2.zero);
+            SetAnchors(labelViewport, new Vector2(0.10f, 0.450f), new Vector2(0.90f, 0.540f), Vector2.zero, Vector2.zero);
             EnsureSingleComponent<RectMask2D>(labelViewport, null);
             GameObject labelTrackObj = EnsureChild(labelViewport, "LabelTrack", true, null);
             RectTransform labelTrackRect = labelTrackObj.GetComponent<RectTransform>();
@@ -2211,14 +2442,14 @@ namespace NumberDrop.Editor
             labelTrackRect.sizeDelta = new Vector2(300f, 190f);
             labelTrackRect.anchoredPosition = Vector2.zero;
 
-            const float labelStep = 58f;
-            TMP_Text easyLbl = CreateMenuRollingLabel(labelTrackObj, "LabelEasy", "FÁCIL", StartMenuView.EasyColor, labelStep);
-            TMP_Text mediumLbl = CreateMenuRollingLabel(labelTrackObj, "LabelMedium", "MEDIO", StartMenuView.MediumColor, 0f);
-            TMP_Text hardLbl = CreateMenuRollingLabel(labelTrackObj, "LabelHard", "DIFÍCIL", StartMenuView.HardColor, -labelStep);
+            const float labelStep = 60f;
+            TMP_Text easyLbl = CreateMenuRollingLabel(labelTrackObj, "LabelEasy", "FÁCIL", StartMenuView.EasyColor, labelStep, theme);
+            TMP_Text mediumLbl = CreateMenuRollingLabel(labelTrackObj, "LabelMedium", "MEDIO", StartMenuView.MediumColor, 0f, theme);
+            TMP_Text hardLbl = CreateMenuRollingLabel(labelTrackObj, "LabelHard", "DIFÍCIL", StartMenuView.HardColor, -labelStep, theme);
 
-            // Interactive 3-Difficulty Slider matching reference pill track + big white ring thumb
+            // Chunky Reference Difficulty Slider: thick #3A3B40 capsule + #1F1D1E well + BIG white ring knob with deeper accent dot
             GameObject sliderObj = EnsureChild(overlay, "DifficultySlider", true, null);
-            SetAnchors(sliderObj, new Vector2(0.20f, 0.352f), new Vector2(0.80f, 0.415f), Vector2.zero, Vector2.zero);
+            SetAnchors(sliderObj, new Vector2(0.205f, 0.346f), new Vector2(0.795f, 0.418f), Vector2.zero, Vector2.zero);
             Slider slider = EnsureSingleComponent<Slider>(sliderObj, null);
             slider.minValue = 0f;
             slider.maxValue = 1f;
@@ -2227,21 +2458,21 @@ namespace NumberDrop.Editor
             slider.transition = Selectable.Transition.None;
 
             GameObject trackOuter = EnsureChild(sliderObj, "TrackOuter", true, null);
-            SetAnchors(trackOuter, new Vector2(0f, 0.14f), new Vector2(1f, 0.86f), Vector2.zero, Vector2.zero);
+            SetAnchors(trackOuter, new Vector2(0f, 0.12f), new Vector2(1f, 0.88f), Vector2.zero, Vector2.zero);
             Image trackOuterImg = EnsureSingleComponent<Image>(trackOuter, null);
             trackOuterImg.sprite = rounded;
             trackOuterImg.type = Image.Type.Sliced;
-            trackOuterImg.color = new Color(0.205f, 0.212f, 0.232f, 1f);
+            trackOuterImg.color = new Color(0.227f, 0.231f, 0.251f, 1f); // #3A3B40 exact reference border
             trackOuterImg.raycastTarget = true;
 
             GameObject trackInner = EnsureChild(trackOuter, "TrackInner", true, null);
             RectTransform trackInnerRect = trackInner.GetComponent<RectTransform>();
             trackInnerRect.anchorMin = Vector2.zero; trackInnerRect.anchorMax = Vector2.one;
-            trackInnerRect.offsetMin = new Vector2(5f, 5f); trackInnerRect.offsetMax = new Vector2(-5f, -5f);
+            trackInnerRect.offsetMin = new Vector2(6.5f, 6.5f); trackInnerRect.offsetMax = new Vector2(-6.5f, -6.5f);
             Image trackInnerImg = EnsureSingleComponent<Image>(trackInner, null);
             trackInnerImg.sprite = rounded;
             trackInnerImg.type = Image.Type.Sliced;
-            trackInnerImg.color = new Color(0.088f, 0.092f, 0.108f, 1f);
+            trackInnerImg.color = new Color(0.122f, 0.114f, 0.118f, 1f); // #1F1D1E exact reference track inner
             trackInnerImg.raycastTarget = false;
 
             GameObject fillObj = EnsureChild(trackInner, "Fill", true, null);
@@ -2257,13 +2488,13 @@ namespace NumberDrop.Editor
             GameObject handleArea = EnsureChild(sliderObj, "HandleSlideArea", true, null);
             RectTransform handleAreaRect = handleArea.GetComponent<RectTransform>();
             handleAreaRect.anchorMin = Vector2.zero; handleAreaRect.anchorMax = Vector2.one;
-            handleAreaRect.offsetMin = new Vector2(28f, 0f); handleAreaRect.offsetMax = new Vector2(-28f, 0f);
+            handleAreaRect.offsetMin = new Vector2(32f, 0f); handleAreaRect.offsetMax = new Vector2(-32f, 0f);
 
             GameObject handleObj = EnsureChild(handleArea, "Handle", true, null);
             RectTransform handleRect = handleObj.GetComponent<RectTransform>();
             handleRect.anchorMin = new Vector2(0.5f, 0f);
             handleRect.anchorMax = new Vector2(0.5f, 1f);
-            handleRect.sizeDelta = new Vector2(62f, 0f);
+            handleRect.sizeDelta = new Vector2(72f, 0f);
             handleRect.anchoredPosition = Vector2.zero;
             Image handleImg = EnsureSingleComponent<Image>(handleObj, null);
             handleImg.sprite = circle;
@@ -2278,12 +2509,12 @@ namespace NumberDrop.Editor
             GameObject handleDot = EnsureChild(handleObj, "InnerDot", true, null);
             RectTransform handleDotRect = handleDot.GetComponent<RectTransform>();
             handleDotRect.anchorMin = handleDotRect.anchorMax = new Vector2(0.5f, 0.5f);
-            handleDotRect.sizeDelta = new Vector2(34f, 34f);
+            handleDotRect.sizeDelta = new Vector2(39f, 39f);
             handleDotRect.anchoredPosition = Vector2.zero;
             Image handleDotImg = EnsureSingleComponent<Image>(handleDot, null);
             handleDotImg.sprite = circle;
             handleDotImg.type = Image.Type.Simple;
-            handleDotImg.color = StartMenuView.MediumColor;
+            handleDotImg.color = StartMenuView.MediumDotColor;
             handleDotImg.raycastTarget = false;
 
             slider.fillRect = null;
@@ -2291,38 +2522,75 @@ namespace NumberDrop.Editor
             slider.targetGraphic = handleImg;
             slider.value = 0.5f;
 
-            // Action row: big JUGAR button + purple ? quick-help button (exact match to 01-03)
-            playButton = CreateButton(overlay, "MenuPlayButton", "JUGAR", rounded, theme, ButtonStyle.Primary,
-                new Vector2(0.24f, 0.160f), new Vector2(0.755f, 0.236f));
+            // Action row: crisp arcade rounded-RECTANGLE JUGAR button + crisp rounded-SQUARE purple ? button (exact match to m_001/m_005/m_009!)
+            playButton = CreateButton(overlay, "MenuPlayButton", "JUGAR", tileSprite, theme, ButtonStyle.Primary,
+                new Vector2(0.248f, 0.148f), new Vector2(0.752f, 0.236f));
+            StyleArcadeRectButton(playButton, StartMenuView.MediumColor, 36f);
             Image playImg = playButton.GetComponent<Image>();
-            if (playImg != null) playImg.color = StartMenuView.MediumColor;
-            TMP_Text playLabel = playButton.GetComponentInChildren<TMP_Text>();
-            if (playLabel != null)
-            {
-                playLabel.color = Color.white;
-                playLabel.fontSize = 28f;
-                playLabel.fontSizeMax = 28f;
-                playLabel.characterSpacing = 1.2f;
-            }
 
-            helpButton = CreateButton(overlay, "MenuHelpButton", "?", rounded, theme, ButtonStyle.Secondary,
-                new Vector2(0.795f, 0.168f), new Vector2(0.935f, 0.228f));
-            Image helpImg = helpButton.GetComponent<Image>();
-            if (helpImg != null) helpImg.color = new Color(0.600f, 0.392f, 0.608f, 1f); // #99649B
-            TMP_Text helpLabel = helpButton.GetComponentInChildren<TMP_Text>();
-            if (helpLabel != null)
+            helpButton = CreateButton(overlay, "MenuHelpButton", "?", tileSprite, theme, ButtonStyle.Secondary,
+                new Vector2(0.816f, 0.160f), new Vector2(0.958f, 0.224f));
+            RectTransform helpRect = helpButton.GetComponent<RectTransform>();
+            helpRect.anchorMin = helpRect.anchorMax = new Vector2(0.885f, 0.192f);
+            helpRect.sizeDelta = new Vector2(60f, 60f);
+            helpRect.anchoredPosition = Vector2.zero;
+            StyleArcadeRectButton(helpButton, new Color(0.580f, 0.349f, 0.600f, 1f), 32f); // #945999 crisp square!
+            TMP_Text helpLbl = helpButton.GetComponentInChildren<TMP_Text>();
+            if (helpLbl != null && _cleanBodyFont != null)
             {
-                helpLabel.color = Color.white;
-                helpLabel.fontSize = 30f;
-                helpLabel.fontSizeMax = 30f;
+                helpLbl.font = _cleanBodyFont;
+                helpLbl.fontStyle = FontStyles.Bold;
+                helpLbl.rectTransform.localScale = Vector3.one;
             }
 
             startMenu = EnsureSingleComponent<StartMenuView>(overlay, null);
             startMenu.ConfigureOverlay(group, null, 0f);
             startMenu.ConfigureControls(slider, fillRect, fillImg, handleDotImg, playImg);
             startMenu.ConfigureRollingLabel(labelTrackRect, easyLbl, mediumLbl, hardLbl, labelStep);
-            startMenu.ConfigureMascot(mascotRect, faceImg, leftEar, rightEar, leftBrow, rightBrow, mouthRect, leftEyeGlint, rightEyeGlint);
+            startMenu.ConfigureMascotSprites(mascotRect, mascotEasyImg, mascotMedImg, mascotHardImg);
             startMenu.SetDifficultyImmediate(GameDifficulty.Normal);
+        }
+
+        private static Image CreateMascotSpriteLayer(GameObject parent, string name, Sprite sprite)
+        {
+            GameObject child = EnsureChild(parent, name, true, null);
+            StretchToParent(child.GetComponent<RectTransform>());
+            Image img = EnsureSingleComponent<Image>(child, null);
+            img.sprite = sprite;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = Color.white;
+            img.raycastTarget = false;
+            return img;
+        }
+
+        private static void StyleArcadeRectButton(Button button, Color fillColor, float fontSize)
+        {
+            if (button == null) return;
+            Image img = button.GetComponent<Image>();
+            if (img != null)
+            {
+                img.type = Image.Type.Sliced;
+                img.pixelsPerUnitMultiplier = 1.25f; // Crisp ~11px arcade corners matching reference m_001/m_026!
+                img.color = fillColor;
+            }
+            Shadow shadow = button.GetComponent<Shadow>();
+            if (shadow != null)
+            {
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
+                shadow.effectDistance = new Vector2(0f, -3f);
+            }
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>();
+            if (label != null)
+            {
+                label.color = Color.white;
+                label.fontStyle = FontStyles.Normal; // Never double-bold Montserrat-Black!
+                label.fontSize = fontSize;
+                label.fontSizeMax = fontSize;
+                label.fontSizeMin = Mathf.Max(11f, fontSize * 0.65f);
+                label.characterSpacing = 1.0f;
+                label.rectTransform.localScale = new Vector3(0.88f, 1f, 1f);
+            }
         }
 
         private static RectTransform BuildGameOverMiniEar(GameObject parent, string name, Sprite circle, Vector2 position, float angle)
@@ -2450,34 +2718,39 @@ namespace NumberDrop.Editor
             return rect;
         }
 
-        private static TMP_Text CreateMenuRollingLabel(GameObject parent, string name, string text, Color color, float yOffset)
+        private static TMP_Text CreateMenuRollingLabel(GameObject parent, string name, string text, Color color, float yOffset, VisualTheme theme)
         {
             GameObject obj = EnsureChild(parent, name, true, null);
             RectTransform rect = obj.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(280f, 54f);
+            rect.sizeDelta = new Vector2(300f, 64f);
             rect.anchoredPosition = new Vector2(0f, yOffset);
-            TMP_Text label = EnsureText(obj, text, 38f, TextAlignmentOptions.Center, color);
-            label.fontStyle = FontStyles.Bold;
-            label.characterSpacing = 1.6f;
+            TMP_Text label = EnsureText(obj, text, 48f, TextAlignmentOptions.Center, color);
+            if (theme != null && theme.DigitFont != null) label.font = theme.DigitFont;
+            label.fontStyle = FontStyles.Normal; // Crisp tall condensed look — no double-bold bloat!
+            label.rectTransform.localScale = new Vector3(0.90f, 1f, 1f);
+            label.characterSpacing = 1.2f;
             return label;
         }
 
         private static void BuildContinueOverlay(
             GameObject root,
             Sprite rounded,
+            Sprite tileSprite,
             VisualTheme theme,
             out ContinueGameView continueView,
             out Button restartButton,
             out Button resumeButton)
         {
-            // Reference 05_continue_modal.png: open warm-yellow title over dimmed saved board + REINICIAR (coral) / CONTINUAR (green)
+            // Reference 05_continue_modal.png: open warm-yellow title over dimmed saved board + crisp arcade REINICIAR (coral) / CONTINUAR (green)
             GameObject overlay = BuildOverlay(root, "ContinueGameOverlay", "¿Continuar tu\njuego anterior?", rounded, theme, out GameObject panel, new Vector2(376f, 520f));
             Image shade = overlay.GetComponent<Image>();
             if (shade != null) shade.color = new Color(0.115f, 0.115f, 0.155f, 0.86f);
             StyleTransparentOverlayPanel(panel);
             TMP_Text title = panel.transform.Find("Title").GetComponent<TMP_Text>();
             title.color = new Color(1f, 0.737f, 0.165f, 1f); // #FFBC2A
+            title.fontStyle = FontStyles.Normal;
+            title.rectTransform.localScale = new Vector3(0.90f, 1f, 1f);
             title.fontSize = 34f;
             title.fontSizeMax = 34f;
             title.characterSpacing = 0f;
@@ -2487,50 +2760,231 @@ namespace NumberDrop.Editor
             continueView = EnsureSingleComponent<ContinueGameView>(overlay, null);
             continueView.ConfigureOverlay(overlay.GetComponent<CanvasGroup>(), panel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
 
-            restartButton = CreateButton(panel, "ContinueRestartButton", "REINICIAR", rounded, theme, ButtonStyle.Danger,
-                new Vector2(0.03f, 0.16f), new Vector2(0.475f, 0.305f));
-            TMP_Text rLbl = restartButton.GetComponentInChildren<TMP_Text>();
-            if (rLbl != null) { rLbl.color = Color.white; rLbl.fontSize = 19f; rLbl.fontSizeMax = 19f; }
+            restartButton = CreateButton(panel, "ContinueRestartButton", "REINICIAR", tileSprite, theme, ButtonStyle.Danger,
+                new Vector2(0.03f, 0.16f), new Vector2(0.475f, 0.300f));
+            StyleArcadeRectButton(restartButton, StartMenuView.HardColor, 19.5f);
 
-            resumeButton = CreateButton(panel, "ContinueResumeButton", "CONTINUAR", rounded, theme, ButtonStyle.Primary,
-                new Vector2(0.525f, 0.16f), new Vector2(0.97f, 0.305f));
-            TMP_Text cLbl = resumeButton.GetComponentInChildren<TMP_Text>();
-            if (cLbl != null) { cLbl.color = Color.white; cLbl.fontSize = 19f; cLbl.fontSizeMax = 19f; }
+            resumeButton = CreateButton(panel, "ContinueResumeButton", "CONTINUAR", tileSprite, theme, ButtonStyle.Primary,
+                new Vector2(0.525f, 0.16f), new Vector2(0.97f, 0.300f));
+            StyleArcadeRectButton(resumeButton, StartMenuView.EasyColor, 19.5f);
         }
 
         private static void BuildQuickHelpOverlay(
             GameObject root,
             Sprite rounded,
+            Sprite tileSprite,
+            Sprite circle,
             VisualTheme theme,
             out QuickHelpView quickHelp,
             out Button closeButton)
         {
-            GameObject overlay = BuildOverlay(root, "QuickHelpOverlay", "CÓMO JUGAR", rounded, theme, out GameObject panel, new Vector2(356f, 430f));
-            quickHelp = EnsureSingleComponent<QuickHelpView>(overlay, null);
-            quickHelp.ConfigureOverlay(overlay.GetComponent<CanvasGroup>(), panel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
+            // Reference m_026.png: dark #1F1C20 rounded modal + bright white inner card with mini-board visuals + dots + crisp < OK > buttons
+            GameObject overlay = BuildOverlay(root, "QuickHelpOverlay", "CÓMO JUGAR", rounded, theme, out GameObject panel, new Vector2(398f, 740f));
+            Image shade = overlay.GetComponent<Image>();
+            if (shade != null) shade.color = new Color(0.04f, 0.04f, 0.06f, 0.80f);
+            Image panelImg = panel.GetComponent<Image>();
+            if (panelImg != null) panelImg.color = new Color(0.122f, 0.110f, 0.125f, 1f); // #1F1C20
+            Outline panelOutline = panel.GetComponent<Outline>();
+            if (panelOutline != null) panelOutline.effectColor = new Color(1f, 1f, 1f, 0.05f);
+            RemoveDirectChild(panel, "AccentBar", null);
+            RemoveDirectChild(panel, "HelpBody", null);
 
+            TMP_Text title = panel.transform.Find("Title").GetComponent<TMP_Text>();
+            if (title != null)
+            {
+                if (theme.DigitFont != null) title.font = theme.DigitFont;
+                title.fontStyle = FontStyles.Normal;
+                title.rectTransform.localScale = new Vector3(0.88f, 1f, 1f);
+                title.fontSize = 31f;
+                title.fontSizeMax = 31f;
+                title.color = Color.white;
+                SetAnchors(title.gameObject, new Vector2(0.06f, 0.905f), new Vector2(0.94f, 0.975f), Vector2.zero, Vector2.zero);
+            }
+
+            // Bright white inner card (exact match to m_026)
+            GameObject whiteCard = EnsureChild(panel, "HelpWhiteCard", true, null);
+            SetAnchors(whiteCard, new Vector2(0.045f, 0.195f), new Vector2(0.955f, 0.892f), Vector2.zero, Vector2.zero);
+            Image cardImg = EnsureSingleComponent<Image>(whiteCard, null);
+            cardImg.sprite = rounded;
+            cardImg.type = Image.Type.Sliced;
+            cardImg.color = Color.white;
+            cardImg.raycastTarget = false;
+
+            // Dark mini-board illustration container inside top 62% of white card
+            GameObject visualFrame = EnsureChild(whiteCard, "VisualFrame", true, null);
+            SetAnchors(visualFrame, new Vector2(0.045f, 0.345f), new Vector2(0.955f, 0.965f), Vector2.zero, Vector2.zero);
+            Image visualBg = EnsureSingleComponent<Image>(visualFrame, null);
+            visualBg.sprite = tileSprite;
+            visualBg.type = Image.Type.Sliced;
+            visualBg.pixelsPerUnitMultiplier = 1.6f;
+            visualBg.color = new Color(0.173f, 0.184f, 0.220f, 1f); // #2C2F38 exact reference diagram bg
+            visualBg.raycastTarget = false;
+
+            // Build 5 clean step diagrams inside visualFrame
+            GameObject[] visuals = new GameObject[5];
+            for (int p = 0; p < visuals.Length; p++)
+            {
+                GameObject page = EnsureChild(visualFrame, "HelpStep_" + p, true, null);
+                StretchToParent(page.GetComponent<RectTransform>());
+                BuildHelpStepDiagram(page, p, tileSprite, circle, theme);
+                visuals[p] = page;
+            }
+
+            // Crisp readable dark-charcoal step caption in bottom 33% of white card
             TMP_Text body = CreatePositionedText(
-                panel,
-                "HelpBody",
-                "• Desliza y suelta bloques en el tablero 5×6.\n\n" +
-                "• Los números iguales que se tocan se combinan y duplican su valor en cascada.\n\n" +
-                "• Overflow Merge: si una columna está llena pero el bloque superior coincide, ¡aún puedes fusionarlo!\n\n" +
-                "• Tienes 10 Deshacer por partida y guardado independiente en cada dificultad.",
-                14.5f,
-                TextAlignmentOptions.TopLeft,
-                new Vector2(0.08f, 0.24f),
-                new Vector2(0.92f, 0.76f),
-                theme.PrimaryText);
+                whiteCard,
+                "HelpCaption",
+                "Pulsa y arrastra para seleccionar la columna en la que deseas colocar el bloque.",
+                20.5f,
+                TextAlignmentOptions.Center,
+                new Vector2(0.07f, 0.04f),
+                new Vector2(0.93f, 0.32f),
+                new Color(0.18f, 0.18f, 0.21f, 1f));
+            if (_cleanBodyFont != null) body.font = _cleanBodyFont;
+            body.fontStyle = FontStyles.Bold;
             body.textWrappingMode = TextWrappingModes.Normal;
             body.enableAutoSizing = true;
-            body.fontSizeMin = 11.5f;
-            body.fontSizeMax = 15f;
-            body.lineSpacing = 3f;
+            body.fontSizeMin = 15f;
+            body.fontSizeMax = 21.0f;
+            body.lineSpacing = 4f;
 
-            closeButton = CreateButton(panel, "QuickHelpCloseButton", "ENTENDIDO", rounded, theme, ButtonStyle.Primary,
-                new Vector2(0.18f, 0.06f), new Vector2(0.82f, 0.18f));
-            TMP_Text closeLabel = closeButton.GetComponentInChildren<TMP_Text>();
-            if (closeLabel != null) closeLabel.color = Color.white;
+            // 5 Carousel indicator dots
+            GameObject dotsRow = EnsureChild(panel, "HelpDotsRow", true, null);
+            SetAnchors(dotsRow, new Vector2(0.24f, 0.132f), new Vector2(0.76f, 0.176f), Vector2.zero, Vector2.zero);
+            Image[] dots = new Image[5];
+            for (int i = 0; i < dots.Length; i++)
+            {
+                GameObject dotObj = EnsureChild(dotsRow, "Dot_" + i, true, null);
+                RectTransform dr = dotObj.GetComponent<RectTransform>();
+                dr.anchorMin = dr.anchorMax = new Vector2(0.5f, 0.5f);
+                dr.sizeDelta = new Vector2(13f, 13f);
+                dr.anchoredPosition = new Vector2((i - 2f) * 24f, 0f);
+                Image di = EnsureSingleComponent<Image>(dotObj, null);
+                di.sprite = circle;
+                di.color = new Color(0.941f, 0.827f, 0.604f, 1f);
+                di.raycastTarget = false;
+                dots[i] = di;
+            }
+
+            // Bottom navigation row: < (prev), OK (purple crisp rect), > (next)
+            Color purpleBtn = new Color(0.580f, 0.349f, 0.600f, 1f); // #945999
+            Button prevBtn = CreateButton(panel, "QuickHelpPrevButton", "<", tileSprite, theme, ButtonStyle.Secondary,
+                new Vector2(0.06f, 0.030f), new Vector2(0.21f, 0.115f));
+            StyleArcadeRectButton(prevBtn, new Color(0.420f, 0.490f, 0.505f, 1f), 26f);
+            ColorBlock prevColors = prevBtn.colors;
+            prevColors.disabledColor = new Color(0.85f, 0.88f, 0.90f, 0.92f);
+            prevBtn.colors = prevColors;
+
+            closeButton = CreateButton(panel, "QuickHelpCloseButton", "OK", tileSprite, theme, ButtonStyle.Primary,
+                new Vector2(0.25f, 0.030f), new Vector2(0.75f, 0.115f));
+            StyleArcadeRectButton(closeButton, purpleBtn, 27f);
+
+            Button nextBtn = CreateButton(panel, "QuickHelpNextButton", ">", tileSprite, theme, ButtonStyle.Secondary,
+                new Vector2(0.79f, 0.030f), new Vector2(0.94f, 0.115f));
+            StyleArcadeRectButton(nextBtn, purpleBtn, 26f);
+
+            quickHelp = EnsureSingleComponent<QuickHelpView>(overlay, null);
+            quickHelp.ConfigureOverlay(overlay.GetComponent<CanvasGroup>(), panel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
+            quickHelp.ConfigureCarousel(body, visuals, dots, prevBtn, nextBtn);
+        }
+
+        private static void BuildHelpStepDiagram(GameObject page, int stepIndex, Sprite tileSprite, Sprite circle, VisualTheme theme)
+        {
+            for (int i = page.transform.childCount - 1; i >= 0; i--)
+                UnityEngine.Object.DestroyImmediate(page.transform.GetChild(i).gameObject);
+
+            // Mini 5x6 board silhouette inside each help diagram
+            GameObject miniBoard = EnsureChild(page, "MiniBoard", true, null);
+            SetAnchors(miniBoard, new Vector2(0.18f, 0.08f), new Vector2(0.82f, 0.80f), Vector2.zero, Vector2.zero);
+            Image mbImg = EnsureSingleComponent<Image>(miniBoard, null);
+            mbImg.sprite = tileSprite;
+            mbImg.type = Image.Type.Sliced;
+            mbImg.pixelsPerUnitMultiplier = 2.0f;
+            mbImg.color = new Color(0.115f, 0.122f, 0.145f, 1f);
+            mbImg.raycastTarget = false;
+
+            Color c2 = new Color(0.988f, 0.451f, 0.431f, 1f);
+            Color c8 = new Color(1.000f, 0.741f, 0.000f, 1f);
+            Color c16 = new Color(0.451f, 0.788f, 0.349f, 1f);
+            Color c32 = new Color(0.329f, 0.741f, 0.988f, 1f);
+            Color c64 = new Color(0.996f, 0.659f, 0.431f, 1f);
+
+            if (stepIndex == 0)
+            {
+                // Step 1: Dragging tile 2 over middle column (subtle dark stripe, matching m_026)
+                GameObject colHi = EnsureChild(miniBoard, "ColHighlight", true, null);
+                SetAnchors(colHi, new Vector2(0.40f, 0.02f), new Vector2(0.60f, 0.98f), Vector2.zero, Vector2.zero);
+                Image hi = EnsureSingleComponent<Image>(colHi, null);
+                hi.color = new Color(1f, 1f, 1f, 0.035f);
+                hi.raycastTarget = false;
+                CreateMiniHelpTile(page, "Staged2", "2", c2, new Vector2(0.50f, 0.84f), 40f, tileSprite, theme);
+            }
+            else if (stepIndex == 1)
+            {
+                // Step 2: Dropping tile 2 down with subtle trail
+                GameObject trail = EnsureChild(miniBoard, "Trail", true, null);
+                SetAnchors(trail, new Vector2(0.41f, 0.24f), new Vector2(0.59f, 0.94f), Vector2.zero, Vector2.zero);
+                Image trImg = EnsureSingleComponent<Image>(trail, null);
+                trImg.sprite = _dropTrailSprite;
+                trImg.color = new Color(c2.r, c2.g, c2.b, 0.55f);
+                trImg.raycastTarget = false;
+                CreateMiniHelpTile(miniBoard, "Fall2", "2", c2, new Vector2(0.50f, 0.20f), 38f, tileSprite, theme);
+            }
+            else if (stepIndex == 2)
+            {
+                // Step 3: Cascade merge 8 + 8 -> 16 -> 32
+                CreateMiniHelpTile(miniBoard, "M8a", "8", c8, new Vector2(0.26f, 0.52f), 34f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "M8b", "8", c8, new Vector2(0.26f, 0.24f), 34f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "M16", "16", c16, new Vector2(0.53f, 0.38f), 38f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "M32", "32", c32, new Vector2(0.80f, 0.38f), 42f, tileSprite, theme);
+            }
+            else if (stepIndex == 3)
+            {
+                // Step 4: Overflow merge on a full column topped with 64
+                CreateMiniHelpTile(miniBoard, "F1", "2", c2, new Vector2(0.50f, 0.14f), 28f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "F2", "8", c8, new Vector2(0.50f, 0.33f), 28f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "F3", "16", c16, new Vector2(0.50f, 0.52f), 28f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "F4", "32", c32, new Vector2(0.50f, 0.71f), 28f, tileSprite, theme);
+                CreateMiniHelpTile(miniBoard, "F5", "64", c64, new Vector2(0.50f, 0.90f), 28f, tileSprite, theme);
+                CreateMiniHelpTile(page, "Incoming64", "64", c64, new Vector2(0.50f, 0.87f), 34f, tileSprite, theme);
+            }
+            else
+            {
+                // Step 5: 10 Undos + 3 Difficulty badges
+                GameObject undoIcon = EnsureChild(miniBoard, "UndoIcon", true, null);
+                RectTransform ur = undoIcon.GetComponent<RectTransform>();
+                ur.anchorMin = ur.anchorMax = new Vector2(0.50f, 0.62f);
+                ur.sizeDelta = new Vector2(58f, 58f);
+                ur.anchoredPosition = Vector2.zero;
+                Image uImg = EnsureSingleComponent<Image>(undoIcon, null);
+                uImg.sprite = _undoCircleSprite != null ? _undoCircleSprite : circle;
+                uImg.color = new Color(1f, 0.741f, 0.161f, 1f);
+                uImg.raycastTarget = false;
+                ConfigureSpriteIcon(undoIcon, _iconUndoSprite, Color.white, 0.58f);
+                CreateMiniHelpTile(miniBoard, "Badge10", "10", StartMenuView.EasyColor, new Vector2(0.64f, 0.48f), 26f, circle, theme);
+                CreateMiniHelpTile(miniBoard, "DiffE", "F", StartMenuView.EasyColor, new Vector2(0.28f, 0.22f), 28f, circle, theme);
+                CreateMiniHelpTile(miniBoard, "DiffM", "M", StartMenuView.MediumColor, new Vector2(0.50f, 0.22f), 28f, circle, theme);
+                CreateMiniHelpTile(miniBoard, "DiffH", "D", StartMenuView.HardColor, new Vector2(0.72f, 0.22f), 28f, circle, theme);
+            }
+        }
+
+        private static void CreateMiniHelpTile(GameObject parent, string name, string text, Color fill, Vector2 anchor, float size, Sprite sprite, VisualTheme theme)
+        {
+            GameObject tile = EnsureChild(parent, name, true, null);
+            RectTransform rt = tile.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.sizeDelta = new Vector2(size, size);
+            rt.anchoredPosition = Vector2.zero;
+            Image img = EnsureSingleComponent<Image>(tile, null);
+            img.sprite = sprite;
+            img.type = sprite == _undoCircleSprite || sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 2.0f;
+            img.color = fill;
+            img.raycastTarget = false;
+            TMP_Text lbl = CreatePositionedText(tile, "Lbl", text, size * 0.48f, TextAlignmentOptions.Center, Vector2.zero, Vector2.one, Color.white);
+            if (theme != null && theme.DigitFont != null) lbl.font = theme.DigitFont;
+            lbl.fontStyle = FontStyles.Normal;
+            lbl.rectTransform.localScale = new Vector3(0.86f, 1f, 1f);
         }
 
         private static void StyleTransparentOverlayPanel(GameObject panel)
@@ -2759,12 +3213,12 @@ namespace NumberDrop.Editor
             PlayerSettings.productName = "Number Drop";
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.alejandroli.numberdrop");
-            PlayerSettings.bundleVersion = "0.1.3";
-            PlayerSettings.Android.bundleVersionCode = 4;
+            PlayerSettings.bundleVersion = "0.1.4";
+            PlayerSettings.Android.bundleVersionCode = 5;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.3 (4).");
+            report.Add("Configured Android Portrait, IL2CPP, ARM64, API 26, version 0.1.4 (5).");
         }
 
         private static Scene OpenOrCreateScene(string path, List<string> report)

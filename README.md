@@ -2,7 +2,7 @@
 
 Juego de puzzle arcade **5×6** para **Android** desarrollado en **Unity 6 (`6000.5.4f1`, URP 2D)** con arquitectura limpia en C#, audio procedural musical, respuesta háptica nativa, animaciones calibradas a **60 FPS** y suite automatizada de **131 pruebas unitarias**.
 
-[![Release v0.1.3](https://img.shields.io/badge/Release-v0.1.3%20APK-29A443?style=for-the-badge&logo=android&logoColor=white)](https://github.com/alejandroarielliliu-stack/number-merge/releases/latest)
+[![Release v0.1.4](https://img.shields.io/badge/Release-v0.1.4%20APK-29A443?style=for-the-badge&logo=android&logoColor=white)](https://github.com/alejandroarielliliu-stack/number-merge/releases/latest)
 [![Unity 6000.5](https://img.shields.io/badge/Unity-6000.5.4f1%20URP%202D-17181C?style=for-the-badge&logo=unity&logoColor=white)](#compilar-desde-unity)
 [![Tests 131/131](https://img.shields.io/badge/Tests-131%2F131%20PASS-56CCF2?style=for-the-badge)](#pruebas-y-validación)
 
@@ -12,7 +12,7 @@ Juego de puzzle arcade **5×6** para **Android** desarrollado en **Unity 6 (`600
 
 Descarga la última versión lista para instalar en dispositivos **Android 8.0+ (API 26+, ARM64)**:
 
-- **Último Release (`v0.1.3`):** [Descargar `NumberDrop-v0.1.3.apk` (50.35 MB)](https://github.com/alejandroarielliliu-stack/number-merge/releases/download/v0.1.3/NumberDrop-v0.1.3.apk)
+- **Último Release (`v0.1.4`):** [Descargar `NumberDrop-v0.1.4.apk` (~50 MB)](https://github.com/alejandroarielliliu-stack/number-merge/releases/download/v0.1.4/NumberDrop-v0.1.4.apk)
 - **Todas las versiones:** [GitHub Releases](https://github.com/alejandroarielliliu-stack/number-merge/releases)
 
 ---

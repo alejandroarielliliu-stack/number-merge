@@ -327,17 +327,14 @@ namespace NumberDrop.Presentation
         public void TogglePause()
         {
             if (!IsReady || _state.IsAnimating || _state.IsSettingsOpen) return;
-            if (_state.IsPaused) Resume(); else Pause();
+            ReturnToMenuFromGameplay();
         }
 
         public void Pause()
         {
-            if (!IsReady || _state.IsPaused) return;
-            CancelAndResynchronize();
-            _state.SetPaused(true);
-            _context.Sessions.SetInteractionEnabled(false);
-            pauseView.Show();
-            if (uiSfx != null) uiSfx.PlayOpen();
+            // Pause menu removed by design: keep gameplay seamless and return directly to Start Menu via Back/<.
+            if (pauseView != null) pauseView.Hide();
+            _state.SetPaused(false);
         }
 
         public void Resume()
@@ -862,8 +859,7 @@ namespace NumberDrop.Presentation
             if (!IsReady || !paused) return;
             _context.Saves.FlushPending();
             if (_state.IsStartMenuOpen || _state.IsContinuePromptOpen || _state.IsQuickHelpOpen || _state.IsGameOver) return;
-            CancelAndResynchronize();
-            Pause();
+            if (_state.IsAnimating) CancelAndResynchronize();
         }
 
         private void OnApplicationFocus(bool focused)
@@ -871,8 +867,7 @@ namespace NumberDrop.Presentation
             if (!IsReady || focused) return;
             _context.Saves.FlushPending();
             if (_state.IsStartMenuOpen || _state.IsContinuePromptOpen || _state.IsQuickHelpOpen || _state.IsGameOver) return;
-            CancelAndResynchronize();
-            Pause();
+            if (_state.IsAnimating) CancelAndResynchronize();
         }
     }
 }
