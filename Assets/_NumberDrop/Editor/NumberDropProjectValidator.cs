@@ -94,11 +94,10 @@ namespace NumberDrop.Editor
             }
             if (config.Animation != null)
             {
-                float v2 = AnimationConfig.V2MergeConvergeDuration +
-                    AnimationConfig.V2MergeResultPulseDuration;
-                float ratio = config.Animation.TotalMergeWaveDuration / v2;
-                if (ratio < 0.75f || ratio > 0.85f)
-                    errors.Add("Default merge wave duration must remain close to 80% of V2.");
+                if (config.Animation.DropDuration < 0.20f || config.Animation.DropDuration > 0.50f)
+                    errors.Add("Default drop duration must stay within crisp arcade linear bounds (0.20s..0.50s).");
+                if (config.Animation.TotalMergeWaveDuration < 0.22f || config.Animation.TotalMergeWaveDuration > 0.45f)
+                    errors.Add("Default merge wave duration must stay within crisp parallel pop+gravity bounds (0.22s..0.45s).");
             }
         }
 

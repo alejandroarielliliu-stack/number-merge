@@ -14,6 +14,51 @@ namespace NumberDrop.Presentation
         private static readonly Color ComboGoldColor = new Color(1f, 0.72f, 0.20f, 1f);
         private static readonly Color ComboOrangeColor = new Color(1f, 0.48f, 0.16f, 1f);
 
+        // Muted warm/cool smoky-pastel cluster palette matching the reference video merge clouds.
+        private static readonly Color[] SmokyClusterPalette =
+        {
+            new Color(0.66f, 0.49f, 0.37f, 1f), // warm terracotta brown
+            new Color(0.45f, 0.53f, 0.65f, 1f), // smoky slate blue
+            new Color(0.72f, 0.48f, 0.42f, 1f), // dusty rose terracotta
+            new Color(0.56f, 0.62f, 0.47f, 1f), // soft muted olive
+            new Color(0.76f, 0.69f, 0.56f, 1f), // warm sand cream
+            new Color(0.54f, 0.51f, 0.65f, 1f), // smoky lavender
+            new Color(0.62f, 0.55f, 0.48f, 1f), // soft stone
+            new Color(0.51f, 0.59f, 0.56f, 1f)  // muted sage
+        };
+
+        // Wrapped organically around the merge cell so the cloud hugs the tile as it falls under gravity.
+        private static readonly Vector2[] SmokyClusterOffsets =
+        {
+            new Vector2(-30f,  10f),
+            new Vector2( -4f,  24f),
+            new Vector2( 26f,  14f),
+            new Vector2(-28f, -14f),
+            new Vector2( 22f, -12f),
+            new Vector2(-14f,  28f),
+            new Vector2( 14f,  26f),
+            new Vector2(  2f,  -4f)
+        };
+
+        private static readonly Vector2[] WhiteSparkOffsets =
+        {
+            new Vector2(-18f,  18f),
+            new Vector2(  6f,  34f),
+            new Vector2( 22f,  12f),
+            new Vector2( -6f,   6f)
+        };
+
+        // Organically staggered dust glints near the bottom edge (not a straight horizontal row).
+        private static readonly Vector2[] LandingSparkOffsets =
+        {
+            new Vector2(-24f, -24f),
+            new Vector2(-15f, -37f),
+            new Vector2( -5f, -29f),
+            new Vector2(  7f, -36f),
+            new Vector2( 16f, -23f),
+            new Vector2( 24f, -32f)
+        };
+
         [SerializeField] private RectTransform effectsRoot;
         [SerializeField] private Image[] particles;
         [SerializeField] private TMP_Text[] floatingTexts;
@@ -27,7 +72,6 @@ namespace NumberDrop.Presentation
 
         private int _particleCursor;
         private int _activeEffectCount;
-        private Coroutine _bloomRoutine;
         private Coroutine _comboRoutine;
 
         public int ParticleCapacity { get { return particles == null ? 0 : particles.Length; } }
@@ -76,22 +120,23 @@ namespace NumberDrop.Presentation
         public void PlayLanding(Vector2 localPosition, Color color)
         {
             if (!isActiveAndEnabled || particles == null || particles.Length == 0) return;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < LandingSparkOffsets.Length; i++)
             {
                 Image particle = particles[_particleCursor++ % particles.Length];
                 if (particle == null) continue;
                 particle.gameObject.SetActive(true);
-                Color sparkColor = i == 1 ? Color.white : Color.Lerp(color, Color.white, 0.55f);
-                sparkColor.a = 0.78f;
+                bool pureWhite = (i & 1) == 0;
+                Color sparkColor = pureWhite ? Color.white : Color.Lerp(color, Color.white, 0.68f);
+                sparkColor.a = pureWhite ? 0.78f : 0.64f;
                 particle.color = sparkColor;
                 RectTransform rect = particle.rectTransform;
-                float xOffset = (i - 1) * 18f;
-                Vector2 start = localPosition + new Vector2(xOffset, -16f);
+                Vector2 start = localPosition + LandingSparkOffsets[i];
                 rect.anchoredPosition = start;
-                rect.localScale = Vector3.one * (i == 1 ? 0.55f : 0.72f);
-                Vector2 velocity = new Vector2((i - 1) * 24f, 18f + (i == 1 ? 14f : 6f));
+                float scale = 0.34f + ((i * 3) % 5) * 0.065f;
+                rect.localScale = Vector3.one * scale;
+                Vector2 drift = new Vector2((i - 2.5f) * 3.0f, 5f + (i % 3) * 3.5f);
                 _activeEffectCount++;
-                StartCoroutine(AnimateRisingSquare(particle, start, velocity, 0.24f / PlaybackSpeed));
+                StartCoroutine(AnimateSparkDot(particle, start, drift, (0.24f + (i % 3) * 0.03f) / PlaybackSpeed));
             }
         }
 
@@ -99,18 +144,20 @@ namespace NumberDrop.Presentation
         {
             using (SpawnMarker.Auto())
             {
-                int requested = Mathf.Clamp(8 + waveIndex * 2, 1, maxParticlesPerWave);
-                for (int i = 0; i < requested; i++)
-                    SpawnMergeSquare(localPosition, color, i, requested, waveIndex);
+                // Reference parity: keep merge digits razor-sharp (no giant circular white bloom washout).
+                if (mergeBloom != null) mergeBloom.gameObject.SetActive(false);
 
-                if (mergeBloom != null && isActiveAndEnabled)
-                {
-                    if (_bloomRoutine != null) { StopCoroutine(_bloomRoutine); _activeEffectCount = Mathf.Max(0, _activeEffectCount - 1); }
-                    _activeEffectCount++;
-                    _bloomRoutine = StartCoroutine(AnimateBloom(localPosition, color, 0.26f / PlaybackSpeed));
-                }
+                int requested = Mathf.Clamp(12, 1, maxParticlesPerWave);
+                int smokyCount = Mathf.Min(SmokyClusterOffsets.Length, Mathf.Max(1, requested - WhiteSparkOffsets.Length));
+                int sparkCount = Mathf.Min(WhiteSparkOffsets.Length, Mathf.Max(0, requested - smokyCount));
 
-                if (waveIndex >= 2 && comboBannerRoot != null && isActiveAndEnabled)
+                for (int i = 0; i < smokyCount; i++)
+                    SpawnSmokySquare(localPosition, color, i, waveIndex);
+                for (int i = 0; i < sparkCount; i++)
+                    SpawnWhiteSpark(localPosition, i, waveIndex);
+
+                // Keep double cascades (x2) clean like the reference video; celebrate x3+ combos.
+                if (waveIndex >= 3 && comboBannerRoot != null && isActiveAndEnabled)
                 {
                     if (_comboRoutine != null) { StopCoroutine(_comboRoutine); _activeEffectCount = Mathf.Max(0, _activeEffectCount - 1); }
                     _activeEffectCount++;
@@ -122,47 +169,96 @@ namespace NumberDrop.Presentation
         public void CancelAll()
         {
             StopAllCoroutines();
-            _bloomRoutine = null;
             _comboRoutine = null;
             _activeEffectCount = 0;
             DeactivateAll();
         }
 
-        private void SpawnMergeSquare(Vector2 origin, Color color, int index, int count, int waveIndex)
+        private void SpawnSmokySquare(Vector2 origin, Color tileColor, int index, int waveIndex)
         {
             if (particles == null || particles.Length == 0) return;
             Image particle = particles[_particleCursor++ % particles.Length];
             if (particle == null) return;
             particle.gameObject.SetActive(true);
-            bool isWhiteSpark = index % 3 == 0;
-            Color tint = isWhiteSpark
-                ? new Color(1f, 0.98f, 0.92f, 0.95f)
-                : new Color(
-                    Mathf.Lerp(color.r, 1f, 0.22f),
-                    Mathf.Lerp(color.g, 1f, 0.22f),
-                    Mathf.Lerp(color.b, 1f, 0.22f),
-                    0.78f);
-            particle.color = tint;
+            particle.color = GetSmokyColor(index, waveIndex, tileColor);
+
             RectTransform rect = particle.rectTransform;
-            float spreadX = ((index % 5) - 2f) * 14f + ((waveIndex % 2 == 0) ? 4f : -4f);
-            float spreadY = ((index / 5) - 0.5f) * 16f;
-            Vector2 start = origin + new Vector2(spreadX * 0.55f, spreadY * 0.5f);
+            Vector2 offset = GetSmokyStartOffset(index, waveIndex);
+            Vector2 start = origin + offset;
             rect.anchoredPosition = start;
-            float baseScale = isWhiteSpark ? 0.45f : Mathf.Lerp(0.85f, 1.55f, (index % 4) / 3f);
+
+            float baseScale = GetSmokyTargetScale(index, waveIndex);
             rect.localScale = Vector3.one * baseScale;
-            float angle = (index / (float)count) * Mathf.PI * 2f + waveIndex * 0.47f;
-            Vector2 drift = new Vector2(
-                Mathf.Cos(angle) * (isWhiteSpark ? 44f : 32f),
-                Mathf.Sin(angle) * 22f + (isWhiteSpark ? 48f : 34f));
+            Vector2 drift = GetSmokyDrift(index, offset);
             _activeEffectCount++;
-            StartCoroutine(AnimateRisingSquare(
+            StartCoroutine(AnimateSmokyPuff(
                 particle,
                 start,
                 drift,
-                (0.32f + 0.03f * (index % 3)) / PlaybackSpeed));
+                baseScale,
+                (0.39f + (index % 3) * 0.045f) / PlaybackSpeed));
         }
 
-        private IEnumerator AnimateRisingSquare(
+        private void SpawnWhiteSpark(Vector2 origin, int index, int waveIndex)
+        {
+            if (particles == null || particles.Length == 0) return;
+            Image particle = particles[_particleCursor++ % particles.Length];
+            if (particle == null) return;
+            particle.gameObject.SetActive(true);
+            particle.color = new Color(1f, 0.99f, 0.96f, 0.96f);
+            RectTransform rect = particle.rectTransform;
+            Vector2 offset = GetWhiteSparkOffset(index, waveIndex);
+            Vector2 start = origin + offset;
+            rect.anchoredPosition = start;
+            float baseScale = 0.30f + (index % 3) * 0.055f;
+            rect.localScale = Vector3.one * baseScale;
+            Vector2 drift = new Vector2(offset.x * 0.22f, 16f + (index % 3) * 6f);
+            _activeEffectCount++;
+            StartCoroutine(AnimateSparkDot(
+                particle,
+                start,
+                drift,
+                (0.35f + (index % 2) * 0.05f) / PlaybackSpeed));
+        }
+
+        private IEnumerator AnimateSmokyPuff(
+            Image particle,
+            Vector2 origin,
+            Vector2 drift,
+            float targetScale,
+            float duration)
+        {
+            try
+            {
+                RectTransform rect = particle.rectTransform;
+                Color baseColor = particle.color;
+                float elapsed = 0f;
+                while (elapsed < duration)
+                {
+                    elapsed += Time.unscaledDeltaTime;
+                    float t = Mathf.Clamp01(elapsed / duration);
+                    float eased = 1f - (1f - t) * (1f - t);
+                    rect.anchoredPosition = origin + drift * eased;
+                    float pop = t < 0.20f
+                        ? Mathf.Lerp(0.75f, 1.05f, t / 0.20f)
+                        : Mathf.Lerp(1.05f, 0.88f, (t - 0.20f) / 0.80f);
+                    rect.localScale = Vector3.one * (targetScale * pop);
+                    Color color = baseColor;
+                    float alphaCurve = t < 0.15f ? (t / 0.15f) : (1f - Mathf.Pow((t - 0.15f) / 0.85f, 1.35f));
+                    color.a = baseColor.a * Mathf.Clamp01(alphaCurve);
+                    particle.color = color;
+                    yield return null;
+                }
+                particle.gameObject.SetActive(false);
+                rect.localScale = Vector3.one;
+            }
+            finally
+            {
+                _activeEffectCount = Mathf.Max(0, _activeEffectCount - 1);
+            }
+        }
+
+        private IEnumerator AnimateSparkDot(
             Image particle,
             Vector2 origin,
             Vector2 drift,
@@ -180,7 +276,7 @@ namespace NumberDrop.Presentation
                     float t = Mathf.Clamp01(elapsed / duration);
                     float eased = 1f - (1f - t) * (1f - t);
                     rect.anchoredPosition = origin + drift * eased;
-                    rect.localScale = startScale * Mathf.Lerp(1f, 0.35f, t);
+                    rect.localScale = startScale * Mathf.Lerp(1f, 0.20f, t);
                     Color color = baseColor;
                     color.a = baseColor.a * (1f - t * t);
                     particle.color = color;
@@ -195,33 +291,42 @@ namespace NumberDrop.Presentation
             }
         }
 
-        private IEnumerator AnimateBloom(Vector2 origin, Color color, float duration)
+        public static Color GetSmokyColor(int index, int waveIndex, Color tileColor)
         {
-            try
-            {
-                mergeBloom.gameObject.SetActive(true);
-                RectTransform rect = mergeBloom.rectTransform;
-                rect.anchoredPosition = origin;
-                Color baseColor = Color.Lerp(color, Color.white, 0.58f);
-                float elapsed = 0f;
-                while (elapsed < duration)
-                {
-                    elapsed += Time.unscaledDeltaTime;
-                    float t = Mathf.Clamp01(elapsed / duration);
-                    float eased = 1f - (1f - t) * (1f - t);
-                    rect.localScale = Vector3.one * Mathf.Lerp(0.75f, 1.55f, eased);
-                    Color c = baseColor;
-                    c.a = (1f - t) * 0.72f;
-                    mergeBloom.color = c;
-                    yield return null;
-                }
-                mergeBloom.gameObject.SetActive(false);
-            }
-            finally
-            {
-                _bloomRoutine = null;
-                _activeEffectCount = Mathf.Max(0, _activeEffectCount - 1);
-            }
+            Color baseTone = SmokyClusterPalette[(index + waveIndex * 3) % SmokyClusterPalette.Length];
+            Color tint = Color.Lerp(baseTone, tileColor, 0.18f);
+            tint.a = 0.38f + (index % 3) * 0.08f;
+            return tint;
+        }
+
+        public static Vector2 GetSmokyStartOffset(int index, int waveIndex)
+        {
+            Vector2 offset = SmokyClusterOffsets[index % SmokyClusterOffsets.Length];
+            if ((waveIndex & 1) == 0) offset.x = -offset.x;
+            return offset;
+        }
+
+        public static float GetSmokyTargetScale(int index, int waveIndex)
+        {
+            return Mathf.Lerp(1.80f, 2.75f, ((index * 5 + waveIndex) % 7) / 6f);
+        }
+
+        public static Vector2 GetSmokyDrift(int index, Vector2 offset)
+        {
+            float dy = offset.y < 0f ? -6f : (5f + (index % 3) * 4.5f);
+            return new Vector2(offset.x * 0.22f, dy);
+        }
+
+        public static Vector2 GetWhiteSparkOffset(int index, int waveIndex)
+        {
+            Vector2 offset = WhiteSparkOffsets[index % WhiteSparkOffsets.Length];
+            if ((waveIndex & 1) == 0) offset.x = -offset.x;
+            return offset;
+        }
+
+        public static Vector2[] GetLandingSparkOffsets()
+        {
+            return (Vector2[])LandingSparkOffsets.Clone();
         }
 
         private IEnumerator AnimateComboBanner(int waveIndex, float totalDuration)

@@ -12,9 +12,30 @@ namespace NumberDrop.Editor
     {
         public const string DevelopmentApkPath =
             "Builds/Android/NumberDrop-0.1.2-flat-staging-audio-undo-development.apk";
+        public const string ReleaseApkPath =
+            "Builds/Android/NumberDrop-v0.1.2.apk";
+
+        [MenuItem("Tools/Number Drop/Build Android Release APK")]
+        public static void BuildReleaseApk()
+        {
+            BuildApkInternal(ReleaseApkPath, BuildOptions.None, "Release");
+        }
+
+        public static void BuildReleaseApkBatch()
+        {
+            BuildReleaseApk();
+        }
 
         [MenuItem("Tools/Number Drop/Build Android Development APK")]
         public static void BuildDevelopment()
+        {
+            BuildApkInternal(
+                DevelopmentApkPath,
+                BuildOptions.Development | BuildOptions.AllowDebugging,
+                "Development");
+        }
+
+        private static void BuildApkInternal(string outputRelativePath, BuildOptions buildOptions, string label)
         {
             string[] scenes = EditorBuildSettings.scenes
                 .Where(scene => scene.enabled)
@@ -28,7 +49,7 @@ namespace NumberDrop.Editor
                     "Android build requires Boot first and Game second in Build Settings.");
             }
 
-            string absolutePath = Path.GetFullPath(DevelopmentApkPath);
+            string absolutePath = Path.GetFullPath(outputRelativePath);
             string directory = Path.GetDirectoryName(absolutePath);
             if (string.IsNullOrEmpty(directory))
                 throw new InvalidOperationException("Could not resolve the Android output directory.");
@@ -41,7 +62,7 @@ namespace NumberDrop.Editor
                 locationPathName = absolutePath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development | BuildOptions.AllowDebugging
+                options = buildOptions
             };
 
             Action restoreJdk = ApplyTemporaryJdkOverride();
@@ -56,14 +77,14 @@ namespace NumberDrop.Editor
             }
             BuildSummary summary = report.summary;
             Debug.Log(
-                "Number Drop Android build result: " + summary.result +
+                "Number Drop Android " + label + " build result: " + summary.result +
                 ", output=" + absolutePath +
                 ", size=" + summary.totalSize +
                 ", duration=" + summary.totalTime + ".");
 
             if (summary.result != BuildResult.Succeeded || !File.Exists(absolutePath))
                 throw new InvalidOperationException(
-                    "Android Development build failed: " + summary.result + ".");
+                    "Android " + label + " build failed: " + summary.result + ".");
         }
 
         public static void BuildDevelopmentBatch()

@@ -110,6 +110,29 @@ namespace NumberDrop.Presentation
 
         public void SetPosition(BoardPosition value) { Position = value; }
 
+        public void SetAlpha(float alpha)
+        {
+            float clamped = Mathf.Clamp01(alpha);
+            if (canvasGroup != null)
+            {
+                canvasGroup.alpha = clamped;
+                return;
+            }
+
+            if (fill != null)
+            {
+                Color c = fill.color;
+                c.a = clamped;
+                fill.color = c;
+            }
+            if (valueLabel != null)
+            {
+                Color tc = valueLabel.color;
+                tc.a = clamped;
+                valueLabel.color = tc;
+            }
+        }
+
         public void ResetVisualState()
         {
             if (rectTransform != null) rectTransform.localScale = Vector3.one;

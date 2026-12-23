@@ -119,6 +119,9 @@ namespace NumberDrop.Presentation
             if (_invalidRoutine != null) StopCoroutine(_invalidRoutine);
             _invalidRoutine = StartCoroutine(InvalidRoutine());
         }
+        public const float FlightDuration = 0.165f;
+        public const float FlightStartAlpha = 0.42f;
+
         public void PlayFlightFrom(RectTransform sourceTile)
         {
             if (!UnityEngine.Application.isPlaying || !isActiveAndEnabled || rectTransform == null || sourceTile == null)
@@ -128,8 +131,25 @@ namespace NumberDrop.Presentation
             CancelFlight();
             Vector3 worldCenter = sourceTile.TransformPoint(sourceTile.rect.center);
             Vector2 localStart = parent.InverseTransformPoint(worldCenter);
-            float startScale = Mathf.Clamp(sourceTile.rect.width / Mathf.Max(1f, rectTransform.rect.width), 0.55f, 0.85f);
-            _flightRoutine = StartCoroutine(FlightRoutine(localStart, _stablePosition, startScale, 0.22f));
+            float startScale = Mathf.Clamp(sourceTile.rect.width / Mathf.Max(1f, rectTransform.rect.width), 0.42f, 0.65f);
+            _flightRoutine = StartCoroutine(FlightRoutine(localStart, _stablePosition, startScale, FlightDuration));
+        }
+
+        public void SetFlightAlpha(float alpha)
+        {
+            float clamped = Mathf.Clamp01(alpha);
+            if (image != null)
+            {
+                Color c = image.color;
+                c.a = clamped;
+                image.color = c;
+            }
+            if (valueLabel != null)
+            {
+                Color tc = valueLabel.color;
+                tc.a = clamped;
+                valueLabel.color = tc;
+            }
         }
 
         private void CancelFlight()
@@ -139,6 +159,7 @@ namespace NumberDrop.Presentation
                 StopCoroutine(_flightRoutine);
                 _flightRoutine = null;
             }
+            SetFlightAlpha(1f);
         }
 
         private System.Collections.IEnumerator FlightRoutine(Vector2 from, Vector2 to, float startScale, float duration)
@@ -146,6 +167,7 @@ namespace NumberDrop.Presentation
             float elapsed = 0f;
             rectTransform.anchoredPosition = from;
             rectTransform.localScale = Vector3.one * startScale;
+            SetFlightAlpha(FlightStartAlpha);
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
@@ -153,10 +175,12 @@ namespace NumberDrop.Presentation
                 float eased = 1f - (1f - t) * (1f - t) * (1f - t);
                 rectTransform.anchoredPosition = Vector2.Lerp(from, to, eased);
                 rectTransform.localScale = Vector3.one * Mathf.Lerp(startScale, 1f, eased);
+                SetFlightAlpha(Mathf.Lerp(FlightStartAlpha, 1f, eased));
                 yield return null;
             }
             rectTransform.anchoredPosition = to;
             rectTransform.localScale = Vector3.one;
+            SetFlightAlpha(1f);
             _flightRoutine = null;
         }
 

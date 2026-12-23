@@ -244,7 +244,7 @@ namespace NumberDrop.Presentation
             hudView.Show(_context.Sessions.Session);
             _displayedScore = _context.Sessions.Session.Score - result.ScoreGained;
             hudView.CancelScoreAnimation(_displayedScore);
-            nextTileView.Show(_context.Sessions.Session.Current, _context.Sessions.Session.Next);
+            // Reference parity: keep the upcoming tile visible in Next until it physically launches on CompleteTurn.
             if (gameplaySfx != null) gameplaySfx.PlayDropStart();
             bool started = animationCoordinator.Play(
                 result,
@@ -579,9 +579,17 @@ namespace NumberDrop.Presentation
             _state.SetAnimating(false);
             _displayedScore = _context.Sessions.Session.Score;
             boardView.Synchronize(_context.Sessions.Session.Board);
-            RefreshStableViews();
+            hudView.Show(_context.Sessions.Session);
             if (!result.GameOver && dropPreviewView != null && nextTileView != null && nextTileView.TileRect != null)
+            {
+                ShowDropPreview(_selectedColumn, false);
                 dropPreviewView.PlayFlightFrom(nextTileView.TileRect);
+                nextTileView.ShowAfterDeparture(_context.Sessions.Session.Current, _context.Sessions.Session.Next);
+            }
+            else
+            {
+                RefreshStableViews();
+            }
             if (gameplayHint != null) gameplayHint.NotifyTurnCompleted();
             if (result.GameOver) ShowGameOver();
             else RestoreInteractionIfPossible();

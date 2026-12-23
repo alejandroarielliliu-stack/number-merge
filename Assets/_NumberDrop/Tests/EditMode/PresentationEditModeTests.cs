@@ -443,17 +443,17 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void V3_DefaultMergeTimingIsTwentyPercentFasterThanV2()
+        public void V3_DefaultMergeTimingMatchesReferenceParallelCadence()
         {
             AnimationConfig config = ScriptableObject.CreateInstance<AnimationConfig>();
             try
             {
                 config.ApplyDefaults();
-                float v2 = AnimationConfig.V2MergeConvergeDuration +
-                           AnimationConfig.V2MergeResultPulseDuration;
-                float ratio = config.TotalMergeWaveDuration / v2;
-                Assert.That(ratio, Is.InRange(0.75f, 0.85f));
-                Assert.That(ratio, Is.EqualTo(0.80f).Within(0.001f));
+                Assert.That(config.DropDuration, Is.EqualTo(0.382f).Within(0.001f));
+                Assert.That(config.LandingDuration, Is.EqualTo(0.055f).Within(0.001f));
+                Assert.That(config.MergeConvergeDuration, Is.EqualTo(0.185f).Within(0.001f));
+                Assert.That(config.MergeResultPulseDuration, Is.EqualTo(0.210f).Within(0.001f));
+                Assert.That(config.TotalMergeWaveDuration, Is.InRange(0.35f, 0.42f));
             }
             finally
             {
@@ -493,12 +493,48 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
-        public void GameFeel_DefaultDropCurveAcceleratesTowardImpact()
+        public void GameFeel_DefaultDropCurveIsConstantLinearVelocity()
         {
             AnimationCurve curve = AnimationConfig.CreateDefaultDropCurve();
             float firstQuarterTravel = curve.Evaluate(0.25f) - curve.Evaluate(0f);
+            float midQuarterTravel = curve.Evaluate(0.50f) - curve.Evaluate(0.25f);
             float lastQuarterTravel = curve.Evaluate(1f) - curve.Evaluate(0.75f);
-            Assert.That(lastQuarterTravel, Is.GreaterThan(firstQuarterTravel * 3f));
+            Assert.That(firstQuarterTravel, Is.EqualTo(0.25f).Within(0.001f));
+            Assert.That(midQuarterTravel, Is.EqualTo(0.25f).Within(0.001f));
+            Assert.That(lastQuarterTravel, Is.EqualTo(0.25f).Within(0.001f));
+        }
+
+        [Test]
+        public void GameFeel_DropTrailIsClippedStrictlyInsideBoardInnerTop()
+        {
+            // While tile center is above board inner top, clipped trail height must be 0 (zero border leak).
+            Assert.That(AnimationCoordinator.ComputeClippedTrailHeight(255f, 265f, 72f, 226f), Is.EqualTo(0f));
+            // Halfway into board top: top of trail stays clamped at innerTopY (pos + h <= innerTopY).
+            float hTop = AnimationCoordinator.ComputeClippedTrailHeight(180f, 265f, 72f, 226f);
+            Assert.That(180f + hTop, Is.LessThanOrEqualTo(226.001f));
+            Assert.That(hTop, Is.EqualTo(46f).Within(0.01f));
+            // Deep inside board: caps at 3.8 * cellHeight.
+            float hDeep = AnimationCoordinator.ComputeClippedTrailHeight(-188f, 265f, 72f, 226f);
+            Assert.That(hDeep, Is.EqualTo(72f * 3.8f).Within(0.01f));
+        }
+
+        [Test]
+        public void GameFeel_MergeAbsorptionFadesTranslucentAndPopPeaksAtFifteenPercent()
+        {
+            Assert.That(AnimationCoordinator.AbsorbedTileAlpha(0f), Is.InRange(0.50f, 0.70f));
+            Assert.That(AnimationCoordinator.AbsorbedTileAlpha(1f), Is.LessThan(0.15f));
+            Assert.That(AnimationCoordinator.MergePopScale(0f), Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(AnimationCoordinator.MergePopScale(0.5f), Is.EqualTo(1.15f).Within(0.001f));
+            Assert.That(AnimationCoordinator.MergePopScale(1f), Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void GameFeel_NextTileDepartureEmptiesBrieflyThenPopsIn()
+        {
+            Assert.That(NextTileView.EvaluateDeparturePopScale(0f), Is.EqualTo(0f));
+            Assert.That(NextTileView.EvaluateDeparturePopScale(NextTileView.DepartureEmptyDelay * 0.5f), Is.EqualTo(0f));
+            Assert.That(NextTileView.EvaluateDeparturePopScale(NextTileView.DepartureEmptyDelay + NextTileView.PopInDuration * 0.65f), Is.GreaterThan(0.8f));
+            Assert.That(NextTileView.EvaluateDeparturePopScale(NextTileView.DepartureEmptyDelay + NextTileView.PopInDuration), Is.EqualTo(1f).Within(0.001f));
         }
 
         [Test]
@@ -667,8 +703,13 @@ namespace NumberDrop.Tests.EditMode
 
         [Test] public void V2_LandingSquashStartsUniform() { Assert.AreEqual(Vector3.one, AnimationCoordinator.LandingSquashScale(0f)); }
         [Test] public void V2_LandingSquashEndsUniform() { Assert.Less(Vector3.Distance(Vector3.one, AnimationCoordinator.LandingSquashScale(1f)), 0.0001f); }
-        [Test] public void V2_LandingSquashExpandsWidthModerately() { Assert.That(AnimationCoordinator.LandingSquashScale(0.5f).x, Is.InRange(1.01f, 1.05f)); }
-        [Test] public void V2_LandingSquashCompressesHeightModerately() { Assert.That(AnimationCoordinator.LandingSquashScale(0.5f).y, Is.InRange(0.90f, 0.99f)); }
+        [Test] public void V2_LandingRemainsRigidWithoutSquashOrStretch() { Assert.AreEqual(Vector3.one, AnimationCoordinator.LandingSquashScale(0.5f)); }
+        [Test] public void V2_LandingSettleMicroOffsetsDownwardAndReturnsToRest()
+        {
+            Assert.That(AnimationCoordinator.LandingSettleOffsetY(0f), Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(AnimationCoordinator.LandingSettleOffsetY(0.5f), Is.InRange(-3.0f, -1.0f));
+            Assert.That(AnimationCoordinator.LandingSettleOffsetY(1f), Is.EqualTo(0f).Within(0.0001f));
+        }
         [Test] public void V2_LandingSquashNeverChangesDepth() { Assert.AreEqual(1f, AnimationCoordinator.LandingSquashScale(0.5f).z); }
 
         [TestCase(432f, 658f)]

@@ -38,10 +38,13 @@ namespace NumberDrop.Presentation
             prestigeBorder = border;
         }
 
-        public void Show(TileValue value)
+        public const float DepartureEmptyDelay = 0.085f;
+        public const float PopInDuration = 0.115f;
+
+        public void Show(TileValue value, bool forcePopIn = false)
         {
             string formatted = TileValueFormatter.FormatTile(value.Number);
-            bool changed = !string.IsNullOrEmpty(_lastDisplayed) && _lastDisplayed != formatted;
+            bool changed = forcePopIn || (!string.IsNullOrEmpty(_lastDisplayed) && _lastDisplayed != formatted);
             _lastDisplayed = formatted;
 
             if (valueLabel != null) valueLabel.text = formatted;
@@ -66,23 +69,34 @@ namespace NumberDrop.Presentation
 
         public void Show(TileValue current, TileValue next)
         {
-            Show(next);
+            Show(next, false);
             if (followingValueLabel != null) followingValueLabel.text = "SIGUIENTE";
+        }
+
+        public void ShowAfterDeparture(TileValue current, TileValue next)
+        {
+            Show(next, true);
+            if (followingValueLabel != null) followingValueLabel.text = "SIGUIENTE";
+        }
+
+        public static float EvaluateDeparturePopScale(float elapsedSeconds)
+        {
+            if (elapsedSeconds < DepartureEmptyDelay) return 0f;
+            float t = Mathf.Clamp01((elapsedSeconds - DepartureEmptyDelay) / PopInDuration);
+            float overshoot = 1f + Mathf.Sin(t * Mathf.PI) * 0.10f;
+            return Mathf.Lerp(0.18f, 1f, 1f - (1f - t) * (1f - t)) * (t > 0.5f ? overshoot : 1f);
         }
 
         private IEnumerator PopInRoutine()
         {
             RectTransform rect = TileRect;
-            const float duration = 0.13f;
+            float totalDuration = DepartureEmptyDelay + PopInDuration;
             float elapsed = 0f;
-            rect.localScale = Vector3.one * 0.25f;
-            while (elapsed < duration)
+            rect.localScale = Vector3.zero;
+            while (elapsed < totalDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float overshoot = 1f + Mathf.Sin(t * Mathf.PI) * 0.12f;
-                float scale = Mathf.Lerp(0.25f, 1f, 1f - (1f - t) * (1f - t)) * (t > 0.5f ? overshoot : 1f);
-                rect.localScale = Vector3.one * scale;
+                rect.localScale = Vector3.one * EvaluateDeparturePopScale(elapsed);
                 yield return null;
             }
             rect.localScale = Vector3.one;

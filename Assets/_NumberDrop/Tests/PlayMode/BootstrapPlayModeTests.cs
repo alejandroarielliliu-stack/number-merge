@@ -221,8 +221,8 @@ namespace NumberDrop.Tests.PlayMode
             Assert.That(controller.SubmitDrop(2), Is.True);
 
             Assert.That(animations.IsAnimating, Is.True);
-            Assert.That(nextView.DisplayedValue,
-                Is.EqualTo(TileValueFormatter.Format(session.Next.Number)));
+            // Reference parity: upcoming tile stays visible in Next during fall until it launches into staging.
+            Assert.That(nextView.DisplayedValue, Is.EqualTo(previous));
             Assert.That(controller.LastNextTransition, Is.Not.Null.And.Not.Empty);
             Assert.That(controller.LastNextTransition, Does.StartWith(previous + " -> "));
             yield return null;

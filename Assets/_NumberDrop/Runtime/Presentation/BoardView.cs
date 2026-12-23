@@ -52,6 +52,7 @@ namespace NumberDrop.Presentation
         public int GridCellCount { get { return gridCells == null ? 0 : gridCells.Length; } }
         public int ColumnDividerCount { get { return columnDividers == null ? 0 : columnDividers.Length; } }
         public float Desaturation { get { return _desaturation; } }
+        public float InnerTopY { get; private set; }
 
         public void Configure(
             RectTransform rect,
@@ -369,6 +370,7 @@ namespace NumberDrop.Presentation
 
             float innerWidth = _layout.ContentSize.x + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.x + config.BoardMargins.z - 9.2f));
             float innerHeight = _layout.ContentSize.y + (config == null ? 0f : Mathf.Max(0f, config.BoardMargins.y + config.BoardMargins.w - 9.2f));
+            InnerTopY = innerHeight * 0.5f;
 
             if (columnShades != null)
             {

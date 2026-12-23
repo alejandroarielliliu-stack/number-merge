@@ -112,6 +112,19 @@ namespace NumberDrop.Editor
                 EditorUtility.DisplayDialog("Number Drop", message, "OK");
         }
 
+        public static void BuildAllUnattended()
+        {
+            _suppressDialogs = true;
+            try
+            {
+                BuildAll();
+            }
+            finally
+            {
+                _suppressDialogs = false;
+            }
+        }
+
         public static void BuildValidateAndCaptureUnattended()
         {
             _suppressDialogs = true;
@@ -451,7 +464,9 @@ namespace NumberDrop.Editor
             for (int y = 0; y < h; y++)
             {
                 float t = 1f - y / (float)(h - 1); // 1 at bottom (tile edge), 0 at top
-                float a = Mathf.Pow(t, 1.45f);
+                // Lush gentle fade all the way up the trail, with a soft feather in the top 14%.
+                float feather = t < 0.14f ? (t / 0.14f) : 1f;
+                float a = Mathf.Pow(t, 0.95f) * feather;
                 Color c = new Color(1f, 1f, 1f, a);
                 for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
             }
@@ -1640,14 +1655,14 @@ namespace NumberDrop.Editor
             comboRingImage.raycastTarget = false;
 
             TMP_Text comboPrefix = CreatePositionedText(comboRoot, "ComboPrefix", "COMBO", 34f,
-                TextAlignmentOptions.Right, new Vector2(0.02f, 0.08f), new Vector2(0.58f, 0.92f), Color.white);
+                TextAlignmentOptions.Right, new Vector2(0.02f, 0.08f), new Vector2(0.55f, 0.92f), Color.white);
             comboPrefix.fontStyle = FontStyles.Bold;
             Shadow cpShadow = EnsureSingleComponent<Shadow>(comboPrefix.gameObject, null);
             cpShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);
             cpShadow.effectDistance = new Vector2(0f, -3f);
 
             TMP_Text comboMult = CreatePositionedText(comboRoot, "ComboMultiplier", "x2!", 40f,
-                TextAlignmentOptions.Left, new Vector2(0.60f, 0.04f), new Vector2(0.98f, 0.96f), new Color(1f, 0.72f, 0.20f, 1f));
+                TextAlignmentOptions.Left, new Vector2(0.61f, 0.04f), new Vector2(0.98f, 0.96f), new Color(1f, 0.72f, 0.20f, 1f));
             comboMult.fontStyle = FontStyles.Bold;
             Shadow cmShadow = EnsureSingleComponent<Shadow>(comboMult.gameObject, null);
             cmShadow.effectColor = new Color(0f, 0f, 0f, 0.65f);

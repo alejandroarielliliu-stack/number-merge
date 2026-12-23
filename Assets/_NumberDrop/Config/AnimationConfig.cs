@@ -8,12 +8,12 @@ namespace NumberDrop.Config
     {
         public const float V2MergeConvergeDuration = 0.17f;
         public const float V2MergeResultPulseDuration = 0.145f;
-        public const float DefaultDropDuration = 0.26f;
-        public const float DefaultLandingDuration = 0.085f;
-        public const float DefaultMergeConvergeDuration = 0.136f;
-        public const float DefaultMergeResultPulseDuration = 0.116f;
+        public const float DefaultDropDuration = 0.382f;
+        public const float DefaultLandingDuration = 0.055f;
+        public const float DefaultMergeConvergeDuration = 0.185f;
+        public const float DefaultMergeResultPulseDuration = 0.210f;
         public const float DefaultPostMergeDelay = 0f;
-        public const float DefaultCascadeWaveDelay = 0.05f;
+        public const float DefaultCascadeWaveDelay = 0.015f;
         public const float DefaultFloatingScoreDuration = 0.42f;
         public const float DefaultSpawnScale = 0.82f;
         [Min(0f), SerializeField] private float dropDuration = DefaultDropDuration;
@@ -66,23 +66,16 @@ namespace NumberDrop.Config
 
         public static AnimationCurve CreateDefaultDropCurve()
         {
-            // Gravity-like motion: readable at release and decisively faster near impact.
-            return CreateAcceleratingCurve(0.10f, 1.90f);
+            // Constant linear fall speed (~62 ms/row, matching the crisp arcade feel of the reference).
+            return AnimationCurve.Linear(0f, 0f, 1f, 1f);
         }
 
         public static AnimationCurve CreateDefaultMergeCurve()
         {
-            // The absorbed blocks start moving immediately, then gather speed into the hit.
-            return CreateAcceleratingCurve(0.45f, 1.55f);
-        }
-
-        private static AnimationCurve CreateAcceleratingCurve(
-            float startTangent,
-            float endTangent)
-        {
+            // Smooth ease-out glide as absorbed tiles slide underneath the survivor.
             return new AnimationCurve(
-                new Keyframe(0f, 0f, startTangent, startTangent),
-                new Keyframe(1f, 1f, endTangent, endTangent));
+                new Keyframe(0f, 0f, 1.35f, 1.35f),
+                new Keyframe(1f, 1f, 0.40f, 0.40f));
         }
 
         public void SetDurationsForTests(float drop, float landing, float merge, float betweenWaves)

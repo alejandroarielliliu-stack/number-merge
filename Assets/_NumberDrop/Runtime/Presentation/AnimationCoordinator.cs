@@ -173,7 +173,12 @@ namespace NumberDrop.Presentation
             Color tileColor = boardView.GetVisualStyle(spawn.Value).Fill;
             dropRect.anchoredPosition = dropStart;
             dropRect.localScale = Vector3.one * startScale;
-            float distanceFactor = Mathf.Max(0.35f, (spawn.Position.Row + 1f) / Mathf.Max(1f, boardView.Layout.Rows));
+
+            float rowPitch = boardView.Layout.CellSize.y + boardView.Layout.Spacing.y;
+            float fullTravel = Mathf.Max(1f, boardView.Layout.Rows * rowPitch);
+            float actualTravel = Mathf.Max(0f, dropStart.y - end.y);
+            float distanceFactor = Mathf.Clamp(actualTravel / fullTravel, 0.14f, 1.15f);
+
             yield return AnimateDropWithTrail(
                 dropRect,
                 dropStart,
@@ -184,21 +189,26 @@ namespace NumberDrop.Presentation
                 DropCurve,
                 tileColor);
             dropped.SetPosition(spawn.Position);
-            Action landed = LandingReached;
-            if (landed != null) landed();
-            Action<BoardPosition, Color> impacted = LandingImpacted;
-            if (impacted != null) impacted(spawn.Position, tileColor);
-            yield return Pulse(dropRect, LandingDuration);
 
             MergeWave[] waves = result.GetWaves();
+            Action landed = LandingReached;
+            if (landed != null) landed();
+
+            if (waves.Length == 0)
+            {
+                // Clean landing: micro vertical settle (zero squash/stretch) + crisp bottom-edge sparks.
+                Action<BoardPosition, Color> impacted = LandingImpacted;
+                if (impacted != null) impacted(spawn.Position, tileColor);
+                yield return SettleLanding(dropRect, end, LandingDuration);
+            }
+
             for (int waveIndex = 0; waveIndex < waves.Length; waveIndex++)
             {
                 Action<MergeWave> waveStarted = WaveStarted;
                 if (waveStarted != null) waveStarted(waves[waveIndex]);
-                yield return AnimateMerges(waves[waveIndex]);
-                TileMovement[] movements = waves[waveIndex].GetGravityMovements();
-                if (movements.Length > 0) yield return AnimateGravity(movements);
-                if (waveIndex < waves.Length - 1) yield return Delay(CascadeWaveDelay);
+                yield return AnimateMergeWave(waves[waveIndex]);
+                if (waveIndex < waves.Length - 1 && CascadeWaveDelay > 0f)
+                    yield return Delay(CascadeWaveDelay);
             }
 
             boardView.Synchronize(result.After);
@@ -209,7 +219,7 @@ namespace NumberDrop.Presentation
             if (completed != null) completed();
         }
 
-        private IEnumerator AnimateMerges(MergeWave wave)
+        private IEnumerator AnimateMergeWave(MergeWave wave)
         {
             TileMerge[] merges = wave.GetMerges();
             List<TileView> absorbedViews = new List<TileView>();
@@ -235,26 +245,46 @@ namespace NumberDrop.Presentation
                 }
             }
 
+            // Ensure absorbed tiles slide cleanly underneath the opaque survivor (and above dropTrail).
+            if (dropTrail != null) dropTrail.transform.SetAsFirstSibling();
+            for (int i = 0; i < survivors.Count; i++)
+                survivors[i].transform.SetAsLastSibling();
+
+            // Converge (first 60% = translucent glide into survivor; final 40% = crisp anticipation beat).
             float duration = MergeConvergeDuration;
             if (duration > 0f)
             {
+                const float slideFraction = 0.60f;
                 float elapsed = 0f;
                 while (elapsed < duration)
                 {
                     elapsed += Time.unscaledDeltaTime;
-                    float t = MergeCurve.Evaluate(Mathf.Clamp01(elapsed / duration));
-                    for (int i = 0; i < absorbedViews.Count; i++)
+                    float norm = Mathf.Clamp01(elapsed / duration);
+                    if (norm < slideFraction)
                     {
-                        RectTransform rect = absorbedViews[i].RectTransform;
-                        rect.anchoredPosition = Vector2.LerpUnclamped(absorbedStarts[i], absorbedEnds[i], t);
-                        rect.localScale = Vector3.one * Mathf.Lerp(1f, 0.88f, t);
+                        float slideNorm = Mathf.Clamp01(norm / slideFraction);
+                        float t = MergeCurve.Evaluate(slideNorm);
+                        float alpha = AbsorbedTileAlpha(slideNorm);
+                        for (int i = 0; i < absorbedViews.Count; i++)
+                        {
+                            RectTransform rect = absorbedViews[i].RectTransform;
+                            rect.anchoredPosition = Vector2.LerpUnclamped(absorbedStarts[i], absorbedEnds[i], t);
+                            rect.localScale = Vector3.one;
+                            absorbedViews[i].SetAlpha(alpha);
+                        }
+                    }
+                    else
+                    {
+                        for (int i = 0; i < absorbedViews.Count; i++)
+                        {
+                            absorbedViews[i].RectTransform.anchoredPosition = absorbedEnds[i];
+                            absorbedViews[i].SetAlpha(0f);
+                        }
                     }
                     yield return null;
                 }
             }
 
-            Action<MergeWave> impacted = MergeImpacted;
-            if (impacted != null) impacted(wave);
             for (int i = 0; i < absorbedViews.Count; i++) boardView.Release(absorbedViews[i].TileId);
             for (int i = 0; i < merges.Length; i++)
             {
@@ -262,54 +292,109 @@ namespace NumberDrop.Presentation
                 TileView survivor;
                 if (!boardView.TryGetTile(merge.SurvivorAfter.Id, out survivor)) continue;
                 boardView.SetTileValueAndPosition(merge.SurvivorAfter.Id, merge.SurvivorAfter);
-                survivor.RectTransform.localScale = Vector3.one;
+                survivor.ResetVisualState();
+                survivor.transform.SetAsLastSibling();
             }
-            yield return Pulse(survivors, MergeResultPulseDuration);
-            if (PostMergeDelay > 0f) yield return Delay(PostMergeDelay);
-        }
 
-        private IEnumerator AnimateGravity(TileMovement[] movements)
-        {
-            TileView[] views = new TileView[movements.Length];
-            Vector2[] starts = new Vector2[movements.Length];
-            Vector2[] ends = new Vector2[movements.Length];
+            Action<MergeWave> impacted = MergeImpacted;
+            if (impacted != null) impacted(wave);
+
+            // Pop (1.00x -> 1.15x -> 1.00x) runs IN PARALLEL with gravity settling, matching the reference video.
+            TileMovement[] movements = wave.GetGravityMovements();
+            TileView[] gravViews = new TileView[movements.Length];
+            Vector2[] gravStarts = new Vector2[movements.Length];
+            Vector2[] gravEnds = new Vector2[movements.Length];
+            int maxRowDelta = 1;
             for (int i = 0; i < movements.Length; i++)
             {
-                boardView.TryGetTile(movements[i].TileId, out views[i]);
-                if (views[i] == null) continue;
-                boardView.MoveToAnimatedLayer(views[i]);
-                starts[i] = views[i].RectTransform.anchoredPosition;
-                ends[i] = boardView.GetPosition(movements[i].To);
+                boardView.TryGetTile(movements[i].TileId, out gravViews[i]);
+                if (gravViews[i] == null) continue;
+                boardView.MoveToAnimatedLayer(gravViews[i]);
+                gravStarts[i] = gravViews[i].RectTransform.anchoredPosition;
+                gravEnds[i] = boardView.GetPosition(movements[i].To);
+                int delta = Mathf.Abs(movements[i].To.Row - movements[i].From.Row);
+                if (delta > maxRowDelta) maxRowDelta = delta;
             }
+            for (int i = 0; i < survivors.Count; i++)
+                if (survivors[i] != null) survivors[i].transform.SetAsLastSibling();
 
-            float duration = DropDuration * 0.72f;
-            if (duration > 0f)
+            float pulseDuration = MergeResultPulseDuration;
+            float gravityDuration = movements.Length > 0
+                ? Mathf.Max(pulseDuration, (0.185f + Mathf.Max(0, maxRowDelta - 1) * 0.055f) / PlaybackSpeed)
+                : 0f;
+            float combinedDuration = Mathf.Max(pulseDuration, gravityDuration);
+
+            if (combinedDuration > 0f)
             {
                 float elapsed = 0f;
-                while (elapsed < duration)
+                while (elapsed < combinedDuration)
                 {
                     elapsed += Time.unscaledDeltaTime;
-                    float t = DropCurve.Evaluate(Mathf.Clamp01(elapsed / duration));
-                    for (int i = 0; i < views.Length; i++)
-                        if (views[i] != null) views[i].RectTransform.anchoredPosition = Vector2.LerpUnclamped(starts[i], ends[i], t);
+                    if (pulseDuration > 0f && survivors.Count > 0)
+                    {
+                        float pulseNorm = Mathf.Clamp01(elapsed / pulseDuration);
+                        float scale = MergePopScale(pulseNorm);
+                        for (int i = 0; i < survivors.Count; i++)
+                        {
+                            if (survivors[i] != null)
+                                survivors[i].RectTransform.localScale = Vector3.one * scale;
+                        }
+                    }
+
+                    if (gravityDuration > 0f && gravViews.Length > 0)
+                    {
+                        // Begin falling after a crisp 1-frame beat so the value flip reads cleanly while expanding.
+                        float gravNorm = Mathf.Clamp01((elapsed / gravityDuration - 0.05f) / 0.90f);
+                        float eased = gravNorm * gravNorm * (3f - 2f * gravNorm);
+                        for (int i = 0; i < gravViews.Length; i++)
+                        {
+                            if (gravViews[i] != null)
+                                gravViews[i].RectTransform.anchoredPosition =
+                                    Vector2.LerpUnclamped(gravStarts[i], gravEnds[i], eased);
+                        }
+                    }
                     yield return null;
                 }
             }
 
-            for (int i = 0; i < views.Length; i++)
-                if (views[i] != null) boardView.PlaceAt(views[i], movements[i].To);
+            for (int i = 0; i < survivors.Count; i++)
+                if (survivors[i] != null) survivors[i].RectTransform.localScale = Vector3.one;
+            for (int i = 0; i < gravViews.Length; i++)
+                if (gravViews[i] != null) boardView.PlaceAt(gravViews[i], movements[i].To);
+
+            if (PostMergeDelay > 0f) yield return Delay(PostMergeDelay);
         }
 
         public static Vector3 LandingSquashScale(float normalizedTime)
         {
-            float wave = Mathf.Sin(Mathf.Clamp01(normalizedTime) * Mathf.PI);
-            return new Vector3(1f + wave * 0.045f, 1f - wave * 0.09f, 1f);
+            // Reference parity: crisp arcade block stays 100% rigid (no squash/stretch deformation).
+            return Vector3.one;
         }
 
-        private static IEnumerator Pulse(RectTransform rect, float duration)
+        public static float LandingSettleOffsetY(float normalizedTime)
+        {
+            float t = Mathf.Clamp01(normalizedTime);
+            if (t <= 0f || t >= 1f) return 0f;
+            return -Mathf.Sin(t * Mathf.PI) * 2.5f * (1f - t * 0.35f);
+        }
+
+        public static float AbsorbedTileAlpha(float slideNormalizedTime)
+        {
+            float t = Mathf.Clamp01(slideNormalizedTime);
+            return Mathf.Lerp(0.62f, 0.08f, t);
+        }
+
+        public static float MergePopScale(float normalizedTime)
+        {
+            float t = Mathf.Clamp01(normalizedTime);
+            return 1f + Mathf.Sin(t * Mathf.PI) * 0.15f;
+        }
+
+        private static IEnumerator SettleLanding(RectTransform rect, Vector2 restPos, float duration)
         {
             if (duration <= 0f)
             {
+                rect.anchoredPosition = restPos;
                 rect.localScale = Vector3.one;
                 yield break;
             }
@@ -318,36 +403,25 @@ namespace NumberDrop.Presentation
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
-                rect.localScale = LandingSquashScale(t);
+                rect.anchoredPosition = restPos + new Vector2(0f, LandingSettleOffsetY(t));
+                rect.localScale = Vector3.one;
                 yield return null;
             }
+            rect.anchoredPosition = restPos;
             rect.localScale = Vector3.one;
         }
 
-        private static IEnumerator Pulse(IList<TileView> views, float duration)
+        public static float ComputeClippedTrailHeight(
+            float tileY,
+            float dropStartY,
+            float cellHeight,
+            float innerTopY)
         {
-            if (views == null || views.Count == 0 || duration <= 0f) yield break;
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(elapsed / duration);
-                float wave = Mathf.Sin(t * Mathf.PI);
-                float scale = 1f + wave * 0.12f;
-                for (int i = 0; i < views.Count; i++)
-                {
-                    TileView view = views[i];
-                    if (view == null) continue;
-                    view.RectTransform.localScale = Vector3.one * scale;
-                }
-                yield return null;
-            }
-            for (int i = 0; i < views.Count; i++)
-            {
-                TileView view = views[i];
-                if (view == null) continue;
-                view.RectTransform.localScale = Vector3.one;
-            }
+            float maxTrailHeight = cellHeight * 3.8f;
+            float travel = Mathf.Max(0f, dropStartY - tileY);
+            float desiredHeight = Mathf.Min(maxTrailHeight, travel + cellHeight * 0.65f);
+            float maxAllowedHeight = Mathf.Max(0f, innerTopY - tileY);
+            return Mathf.Min(desiredHeight, maxAllowedHeight);
         }
 
         private IEnumerator AnimateDropWithTrail(
@@ -360,14 +434,23 @@ namespace NumberDrop.Presentation
             AnimationCurve curve,
             Color tileColor)
         {
+            float cellWidth = boardView == null ? 72f : boardView.Layout.CellSize.x;
+            float cellHeight = boardView == null ? 72f : boardView.Layout.CellSize.y;
+            float maxTrailHeight = cellHeight * 3.8f;
+            float innerTopY = boardView != null && boardView.InnerTopY > 0f
+                ? boardView.InnerTopY
+                : (boardView == null ? 240f : boardView.Layout.ContentSize.y * 0.5f);
+
             if (dropTrail != null)
             {
                 if (_trailFadeRoutine != null) { StopCoroutine(_trailFadeRoutine); _trailFadeRoutine = null; }
                 dropTrail.gameObject.SetActive(true);
                 dropTrail.transform.SetAsFirstSibling();
                 Color trailColor = tileColor;
-                trailColor.a = 0.62f;
+                trailColor.a = 0.54f;
                 dropTrail.color = trailColor;
+                dropTrail.rectTransform.sizeDelta = new Vector2(cellWidth, 0f);
+                dropTrail.rectTransform.anchoredPosition = start;
             }
 
             if (duration <= 0f)
@@ -378,9 +461,7 @@ namespace NumberDrop.Presentation
                 yield break;
             }
 
-            float cellWidth = boardView == null ? 72f : boardView.Layout.CellSize.x;
-            float cellHeight = boardView == null ? 72f : boardView.Layout.CellSize.y;
-            float maxTrailHeight = cellHeight * 3.1f;
+            float finalTrailHeight = 0f;
             float elapsed = 0f;
             while (elapsed < duration)
             {
@@ -391,10 +472,9 @@ namespace NumberDrop.Presentation
                 rect.localScale = Vector3.one * Mathf.LerpUnclamped(startScale, endScale, t);
                 if (dropTrail != null)
                 {
-                    float travel = Mathf.Max(0f, start.y - pos.y);
-                    float trailHeight = Mathf.Min(maxTrailHeight, travel + cellHeight * 0.35f);
+                    finalTrailHeight = ComputeClippedTrailHeight(pos.y, start.y, cellHeight, innerTopY);
                     RectTransform tr = dropTrail.rectTransform;
-                    tr.sizeDelta = new Vector2(cellWidth, trailHeight);
+                    tr.sizeDelta = new Vector2(cellWidth, finalTrailHeight);
                     tr.anchoredPosition = new Vector2(pos.x, pos.y);
                 }
                 yield return null;
@@ -404,7 +484,19 @@ namespace NumberDrop.Presentation
             rect.localScale = Vector3.one * endScale;
             if (dropTrail != null && isActiveAndEnabled)
             {
-                _trailFadeRoutine = StartCoroutine(FadeTrailOut(0.11f / PlaybackSpeed));
+                finalTrailHeight = ComputeClippedTrailHeight(end.y, start.y, cellHeight, innerTopY);
+                RectTransform tr = dropTrail.rectTransform;
+                tr.sizeDelta = new Vector2(cellWidth, finalTrailHeight);
+                tr.anchoredPosition = end;
+                if (finalTrailHeight > 1f)
+                {
+                    float retractDuration = Mathf.Clamp(0.25f * (finalTrailHeight / Mathf.Max(1f, maxTrailHeight)), 0.08f, 0.25f) / PlaybackSpeed;
+                    _trailFadeRoutine = StartCoroutine(RetractTrailIntoTile(cellWidth, finalTrailHeight, retractDuration));
+                }
+                else
+                {
+                    dropTrail.gameObject.SetActive(false);
+                }
             }
             else if (dropTrail != null)
             {
@@ -412,17 +504,21 @@ namespace NumberDrop.Presentation
             }
         }
 
-        private IEnumerator FadeTrailOut(float duration)
+        private IEnumerator RetractTrailIntoTile(float width, float startHeight, float duration)
         {
             if (dropTrail == null) yield break;
-            Color start = dropTrail.color;
+            RectTransform tr = dropTrail.rectTransform;
+            Color startColor = dropTrail.color;
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
-                Color c = start;
-                c.a = start.a * (1f - t);
+                float currentHeight = Mathf.Max(0f, startHeight * (1f - t));
+                tr.sizeDelta = new Vector2(width, currentHeight);
+                float alphaFactor = t > 0.65f ? 1f - ((t - 0.65f) / 0.35f) : 1f;
+                Color c = startColor;
+                c.a = startColor.a * alphaFactor;
                 dropTrail.color = c;
                 yield return null;
             }
