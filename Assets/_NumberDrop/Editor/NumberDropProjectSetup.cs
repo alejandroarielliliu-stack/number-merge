@@ -755,7 +755,7 @@ namespace NumberDrop.Editor
             {
                 SfxCue cue = (SfxCue)cues.GetValue(i);
                 string path = SfxFolder + "/" + GetCueFileName(cue) + ".wav";
-                byte[] bytes = CreateSfxWav(cue);
+                byte[] bytes = ProceduralPuzzleSfxGenerator.GenerateWav(cue);
                 string absolute = Path.GetFullPath(path);
                 bool write = !File.Exists(absolute) ||
                     !ByteArraysEqual(File.ReadAllBytes(absolute), bytes);
@@ -770,7 +770,7 @@ namespace NumberDrop.Editor
                     settings.loadType = AudioClipLoadType.DecompressOnLoad;
                     settings.compressionFormat = AudioCompressionFormat.PCM;
                     settings.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
-                    settings.sampleRateOverride = 22050;
+                    settings.sampleRateOverride = ProceduralPuzzleSfxGenerator.SampleRate;
                     settings.preloadAudioData = true;
                     importer.defaultSampleSettings = settings;
                     importer.SaveAndReimport();
@@ -778,7 +778,7 @@ namespace NumberDrop.Editor
                 config.SetClip(cue, AssetDatabase.LoadAssetAtPath<AudioClip>(path));
             }
             EditorUtility.SetDirty(config);
-            report.Add("Generated and assigned 16 original mobile SFX clips.");
+            report.Add("Generated and assigned 16 warm modern puzzle SFX clips (44.1 kHz PCM).");
         }
 
         private static string GetCueFileName(SfxCue cue)
@@ -802,76 +802,6 @@ namespace NumberDrop.Editor
                 case SfxCue.Cancel: return "cancel";
                 case SfxCue.OptionChanged: return "option-changed";
                 default: return cue.ToString().ToLowerInvariant();
-            }
-        }
-
-        private static byte[] CreateSfxWav(SfxCue cue)
-        {
-            const int sampleRate = 22050;
-            float duration;
-            float startFrequency;
-            float endFrequency;
-            float harmonic;
-            float noise;
-            switch (cue)
-            {
-                case SfxCue.DropStart: duration = 0.16f; startFrequency = 620f; endFrequency = 270f; harmonic = 0.16f; noise = 0.01f; break;
-                case SfxCue.Landing: duration = 0.11f; startFrequency = 150f; endFrequency = 88f; harmonic = 0.10f; noise = 0.18f; break;
-                case SfxCue.Merge: duration = 0.18f; startFrequency = 360f; endFrequency = 690f; harmonic = 0.22f; noise = 0.01f; break;
-                case SfxCue.Cascade: duration = 0.17f; startFrequency = 470f; endFrequency = 820f; harmonic = 0.24f; noise = 0.01f; break;
-                case SfxCue.MergeBig: duration = 0.22f; startFrequency = 330f; endFrequency = 940f; harmonic = 0.30f; noise = 0.02f; break;
-                case SfxCue.Invalid: duration = 0.12f; startFrequency = 190f; endFrequency = 135f; harmonic = 0.08f; noise = 0.08f; break;
-                case SfxCue.Undo: duration = 0.22f; startFrequency = 720f; endFrequency = 250f; harmonic = 0.18f; noise = 0.015f; break;
-                case SfxCue.Restart: duration = 0.20f; startFrequency = 260f; endFrequency = 560f; harmonic = 0.20f; noise = 0.02f; break;
-                case SfxCue.GameOver: duration = 0.42f; startFrequency = 420f; endFrequency = 120f; harmonic = 0.16f; noise = 0.01f; break;
-                case SfxCue.NewRecord: duration = 0.38f; startFrequency = 440f; endFrequency = 980f; harmonic = 0.28f; noise = 0.005f; break;
-                case SfxCue.UiPress: duration = 0.065f; startFrequency = 560f; endFrequency = 430f; harmonic = 0.10f; noise = 0.02f; break;
-                case SfxCue.OverlayOpen: duration = 0.13f; startFrequency = 320f; endFrequency = 520f; harmonic = 0.14f; noise = 0.005f; break;
-                case SfxCue.OverlayClose: duration = 0.12f; startFrequency = 510f; endFrequency = 300f; harmonic = 0.14f; noise = 0.005f; break;
-                case SfxCue.Confirm: duration = 0.12f; startFrequency = 430f; endFrequency = 710f; harmonic = 0.18f; noise = 0.005f; break;
-                case SfxCue.Cancel: duration = 0.10f; startFrequency = 350f; endFrequency = 210f; harmonic = 0.10f; noise = 0.015f; break;
-                default: duration = 0.085f; startFrequency = 480f; endFrequency = 600f; harmonic = 0.12f; noise = 0.008f; break;
-            }
-
-            int sampleCount = Mathf.CeilToInt(duration * sampleRate);
-            short[] samples = new short[sampleCount];
-            double phase = 0d;
-            uint noiseState = 0x9E3779B9u ^ (uint)cue * 747796405u;
-            for (int i = 0; i < sampleCount; i++)
-            {
-                float normalized = i / (float)Mathf.Max(1, sampleCount - 1);
-                float frequency = Mathf.Lerp(startFrequency, endFrequency, normalized);
-                phase += Math.PI * 2d * frequency / sampleRate;
-                float attack = Mathf.Clamp01(i / (sampleRate * 0.006f));
-                float release = Mathf.Clamp01((sampleCount - 1 - i) / (sampleRate * 0.045f));
-                float envelope = attack * release * (1f - normalized * 0.18f);
-                float tone = (float)Math.Sin(phase) +
-                    harmonic * (float)Math.Sin(phase * 2.01d);
-                noiseState = noiseState * 1664525u + 1013904223u;
-                float random = ((noiseState >> 8) / 16777215f) * 2f - 1f;
-                float sample = Mathf.Clamp(tone * 0.24f + random * noise, -0.92f, 0.92f) * envelope;
-                samples[i] = (short)Mathf.RoundToInt(sample * short.MaxValue);
-            }
-
-            using (MemoryStream stream = new MemoryStream(44 + samples.Length * 2))
-            using (BinaryWriter writer = new BinaryWriter(stream))
-            {
-                writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
-                writer.Write(36 + samples.Length * 2);
-                writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVE"));
-                writer.Write(System.Text.Encoding.ASCII.GetBytes("fmt "));
-                writer.Write(16);
-                writer.Write((short)1);
-                writer.Write((short)1);
-                writer.Write(sampleRate);
-                writer.Write(sampleRate * 2);
-                writer.Write((short)2);
-                writer.Write((short)16);
-                writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
-                writer.Write(samples.Length * 2);
-                for (int i = 0; i < samples.Length; i++) writer.Write(samples[i]);
-                writer.Flush();
-                return stream.ToArray();
             }
         }
 
@@ -1067,10 +997,7 @@ namespace NumberDrop.Editor
             Bind(settingsButtons["Difficulty"], controller.ToggleNextDifficulty);
             Bind(settingsButtons["Shake"], controller.ToggleScreenShake);
             Bind(settingsButtons["Haptics"], controller.ToggleHaptics);
-            Bind(settingsButtons["Music"], controller.ToggleMusic);
             Bind(settingsButtons["Effects"], controller.ToggleEffects);
-            Bind(settingsButtons["MusicMinus"], controller.DecreaseMusicVolume);
-            Bind(settingsButtons["MusicPlus"], controller.IncreaseMusicVolume);
             Bind(settingsButtons["EffectsMinus"], controller.DecreaseEffectsVolume);
             Bind(settingsButtons["EffectsPlus"], controller.IncreaseEffectsVolume);
 
@@ -1830,27 +1757,30 @@ namespace NumberDrop.Editor
             if (undoGoLabel != null) undoGoLabel.color = new Color(0.11f, 0.09f, 0.07f, 1f);
             gameOver.ConfigureUndo(gameOverUndo);
 
-            GameObject settingsObject = BuildOverlay(root, "SettingsOverlay", "AJUSTES", rounded, theme, out GameObject settingsPanel, new Vector2(360f, 700f));
+            GameObject settingsObject = BuildOverlay(root, "SettingsOverlay", "AJUSTES", rounded, theme, out GameObject settingsPanel, new Vector2(360f, 610f));
             settings = EnsureSingleComponent<SettingsView>(settingsObject, null);
             settings.ConfigureOverlay(settingsObject.GetComponent<CanvasGroup>(), settingsPanel.GetComponent<RectTransform>(), theme.ModalEnterDuration);
+            RemoveDirectChild(settingsPanel, "MusicButton", null);
+            RemoveDirectChild(settingsPanel, "MusicMinus", null);
+            RemoveDirectChild(settingsPanel, "MusicPlus", null);
             settingsButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
-            float y = 0.77f;
-            settingsButtons["FPS"] = CreateButton(settingsPanel, "FpsButton", "60 FPS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f));
-            TMP_Text fps = settingsButtons["FPS"].GetComponentInChildren<TMP_Text>(); y -= 0.085f;
-            settingsButtons["Difficulty"] = CreateButton(settingsPanel, "DifficultyButton", "PRÓXIMA: NORMAL", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f));
-            TMP_Text difficulty = settingsButtons["Difficulty"].GetComponentInChildren<TMP_Text>(); y -= 0.085f;
-            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "VIBRACIÓN", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HÁPTICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Music"] = CreateButton(settingsPanel, "MusicButton", "MÚSICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["Effects"] = CreateButton(settingsPanel, "EffectsButton", "EFECTOS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["MusicMinus"] = CreateButton(settingsPanel, "MusicMinus", "MÚSICA -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + 0.07f));
-            settingsButtons["MusicPlus"] = CreateButton(settingsPanel, "MusicPlus", "MÚSICA +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + 0.07f)); y -= 0.085f;
-            settingsButtons["EffectsMinus"] = CreateButton(settingsPanel, "EffectsMinus", "FX -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + 0.07f));
-            settingsButtons["EffectsPlus"] = CreateButton(settingsPanel, "EffectsPlus", "FX +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + 0.07f));
-            settingsButtons["Close"] = CreateButton(settingsPanel, "CloseButton", "CERRAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.20f, 0.02f), new Vector2(0.80f, 0.085f));
-            TMP_Text status = CreatePositionedText(settingsPanel, "StatusLabel", "VIBRACIÓN SÍ  HÁPTICA SÍ\nMÚSICA SÍ 70%  EFECTOS SÍ 100%", 10f,
-                TextAlignmentOptions.Center, new Vector2(0.05f, 0.10f), new Vector2(0.95f, 0.16f), theme.SecondaryText);
-            settings.ConfigureLabels(fps, difficulty, status);
+            float y = 0.680f;
+            const float step = 0.088f;
+            const float rowHeight = 0.074f;
+            settingsButtons["FPS"] = CreateButton(settingsPanel, "FpsButton", "60 FPS", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
+            TMP_Text fps = settingsButtons["FPS"].GetComponentInChildren<TMP_Text>(); y -= step;
+            settingsButtons["Difficulty"] = CreateButton(settingsPanel, "DifficultyButton", "PRÓXIMA: MEDIO", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
+            TMP_Text difficulty = settingsButtons["Difficulty"].GetComponentInChildren<TMP_Text>(); y -= step;
+            settingsButtons["Shake"] = CreateButton(settingsPanel, "ShakeButton", "VIBRACIÓN", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight)); y -= step;
+            settingsButtons["Haptics"] = CreateButton(settingsPanel, "HapticsButton", "HÁPTICA", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight)); y -= step;
+            settingsButtons["Effects"] = CreateButton(settingsPanel, "EffectsButton", "EFECTOS: SÍ", rounded, theme, ButtonStyle.Secondary, new Vector2(0.08f, y), new Vector2(0.92f, y + rowHeight));
+            TMP_Text effectsLabel = settingsButtons["Effects"].GetComponentInChildren<TMP_Text>(); y -= step;
+            settingsButtons["EffectsMinus"] = CreateButton(settingsPanel, "EffectsMinus", "FX -", rounded, theme, ButtonStyle.Ghost, new Vector2(0.08f, y), new Vector2(0.48f, y + rowHeight));
+            settingsButtons["EffectsPlus"] = CreateButton(settingsPanel, "EffectsPlus", "FX +", rounded, theme, ButtonStyle.Ghost, new Vector2(0.52f, y), new Vector2(0.92f, y + rowHeight));
+            settingsButtons["Close"] = CreateButton(settingsPanel, "CloseButton", "CERRAR", rounded, theme, ButtonStyle.Primary, new Vector2(0.20f, 0.032f), new Vector2(0.80f, 0.114f));
+            TMP_Text status = CreatePositionedText(settingsPanel, "StatusLabel", "VIBRACIÓN SÍ  HÁPTICA SÍ\nEFECTOS SÍ 100%", 10.5f,
+                TextAlignmentOptions.Center, new Vector2(0.05f, 0.135f), new Vector2(0.95f, 0.220f), theme.SecondaryText);
+            settings.ConfigureLabels(fps, difficulty, status, effectsLabel, null);
             settingsObject.transform.SetAsLastSibling();
             quickHelp.transform.SetAsLastSibling();
         }

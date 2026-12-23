@@ -45,6 +45,9 @@ namespace NumberDrop.Presentation
         private bool _undoInProgress;
         private Application.GameSession _pendingResumableSession;
         private System.Numerics.BigInteger _displayedScore;
+        private System.Numerics.BigInteger _liveRecordBaseline;
+        private bool _announcedLiveNewRecord;
+        private Coroutine _delayedRecordSfxRoutine;
 
         public PresentationState State { get { return _state; } }
         public GameRuntimeContext Context { get { return _context; } }
@@ -137,9 +140,12 @@ namespace NumberDrop.Presentation
             {
                 startMenuView.DifficultySelected -= HandleMenuDifficultySelected;
                 startMenuView.DifficultySelected += HandleMenuDifficultySelected;
+                startMenuView.DifficultyZoneTicked -= HandleMenuDifficultyZoneTicked;
+                startMenuView.DifficultyZoneTicked += HandleMenuDifficultyZoneTicked;
             }
             _state.ResetForSession(context.Sessions.Session.IsGameOver);
             _displayedScore = context.Sessions.Session.Score;
+            ResetLiveRecordTracking(context.Sessions.Session);
             _selectedColumn = Mathf.Clamp(_selectedColumn, 0, context.Sessions.Session.Board.Columns - 1);
             RefreshStableViews();
             if (gameplayHint != null) gameplayHint.ShowInitial();
@@ -158,7 +164,9 @@ namespace NumberDrop.Presentation
             _pointerConsumed = false;
             _pointerColumn = boardView.GetColumnAtScreenPoint(screenPoint, eventCamera);
             if (_pointerColumn < 0) return false;
+            bool columnChanged = _pointerColumn != _selectedColumn;
             _selectedColumn = _pointerColumn;
+            if (columnChanged && gameplaySfx != null) gameplaySfx.PlayColumnSelect();
             if (gameplayHint != null) gameplayHint.NotifyInteraction();
             ShowDropPreview(_pointerColumn, true);
             return true;
@@ -169,8 +177,10 @@ namespace NumberDrop.Presentation
             if (_pointerConsumed || !CanSubmitInput()) { CancelPointer(); return; }
             int column = boardView.GetColumnAtScreenPoint(screenPoint, eventCamera);
             if (column < 0) return;
+            bool columnChanged = column != _selectedColumn;
             _pointerColumn = column;
             _selectedColumn = column;
+            if (columnChanged && gameplaySfx != null) gameplaySfx.PlayColumnSelect();
             ShowDropPreview(_pointerColumn, true);
         }
 
@@ -197,7 +207,9 @@ namespace NumberDrop.Presentation
         {
             if (!CanSubmitInput()) return;
             int columns = _context.Sessions.Session.Board.Columns;
-            _selectedColumn = (_selectedColumn + delta + columns) % columns;
+            int nextColumn = (_selectedColumn + delta + columns) % columns;
+            if (nextColumn != _selectedColumn && gameplaySfx != null) gameplaySfx.PlayColumnSelect();
+            _selectedColumn = nextColumn;
             ShowDropPreview(_selectedColumn, true);
         }
 
@@ -258,6 +270,7 @@ namespace NumberDrop.Presentation
         private IEnumerator UndoRoutine()
         {
             _undoInProgress = true;
+            CancelDelayedRecordSfx();
             CancelPointer();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
             boardView.SetDesaturation(0f);
@@ -298,11 +311,13 @@ namespace NumberDrop.Presentation
         public void ConfirmRestart()
         {
             if (!IsReady || !_state.IsRestartConfirmationOpen) return;
+            CancelDelayedRecordSfx();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
             _context.Sessions.SetInteractionEnabled(true);
             _context.Sessions.TryRestart();
             restartView.Hide();
             _state.ResetForSession(false);
+            ResetLiveRecordTracking(_context.Sessions.Session);
             boardView.Synchronize(_context.Sessions.Session.Board);
             RefreshStableViews();
             if (gameplaySfx != null) gameplaySfx.PlayRestart();
@@ -337,6 +352,7 @@ namespace NumberDrop.Presentation
         public void OpenStartMenu(bool saveCurrentImmediately = true)
         {
             if (!IsReady || startMenuView == null) return;
+            CancelDelayedRecordSfx();
             CancelPointer();
             animationCoordinator.CancelAndSynchronize(_context.Sessions.Session.Board);
             boardView.SetDesaturation(0f);
@@ -505,10 +521,10 @@ namespace NumberDrop.Presentation
             if (enabling && uiSfx != null) uiSfx.PlayOptionChanged();
             RefreshSettingsView();
         }
-        public void IncreaseMusicVolume() { UpdateSettings(s => s.MusicVolume = Mathf.Clamp01(s.MusicVolume + 0.1f), true); }
-        public void DecreaseMusicVolume() { UpdateSettings(s => s.MusicVolume = Mathf.Clamp01(s.MusicVolume - 0.1f), true); }
-        public void IncreaseEffectsVolume() { UpdateSettings(s => s.EffectsVolume = Mathf.Clamp01(s.EffectsVolume + 0.1f), true); }
-        public void DecreaseEffectsVolume() { UpdateSettings(s => s.EffectsVolume = Mathf.Clamp01(s.EffectsVolume - 0.1f), true); }
+        public void IncreaseMusicVolume() { UpdateSettings(s => s.MusicVolume = StepVolume(s.MusicVolume, 0.1f), true); }
+        public void DecreaseMusicVolume() { UpdateSettings(s => s.MusicVolume = StepVolume(s.MusicVolume, -0.1f), true); }
+        public void IncreaseEffectsVolume() { UpdateSettings(s => s.EffectsVolume = StepVolume(s.EffectsVolume, 0.1f), true); }
+        public void DecreaseEffectsVolume() { UpdateSettings(s => s.EffectsVolume = StepVolume(s.EffectsVolume, -0.1f), true); }
 
         public void ToggleNextDifficulty()
         {
@@ -525,6 +541,7 @@ namespace NumberDrop.Presentation
         public void StartNewGame()
         {
             if (!IsReady) return;
+            CancelDelayedRecordSfx();
             CancelAndResynchronize();
             GameDifficulty activeDifficulty = _context.Sessions.Session != null
                 ? _context.Sessions.Session.Rules.Difficulty
@@ -533,6 +550,7 @@ namespace NumberDrop.Presentation
             _context.Saves.SaveNow();
             HideAllOverlays();
             _state.ResetForSession(false);
+            ResetLiveRecordTracking(_context.Sessions.Session);
             boardView.Synchronize(_context.Sessions.Session.Board);
             RefreshStableViews();
             if (uiSfx != null) uiSfx.PlayConfirm();
@@ -566,22 +584,78 @@ namespace NumberDrop.Presentation
 
         private void ShowGameOver()
         {
+            CancelDelayedRecordSfx();
             _state.SetGameOver(true);
             CancelPointer();
             _context.Sessions.SetInteractionEnabled(false);
-            if (UnityEngine.Application.isPlaying && !SuppressStartMenuForTests)
+            bool animateSequence = UnityEngine.Application.isPlaying && !SuppressStartMenuForTests;
+            if (animateSequence)
                 gameOverView.PlaySequence(_context.Sessions.Session, boardView);
             else
                 gameOverView.Show(_context.Sessions.Session);
             if (gameplaySfx != null)
             {
                 gameplaySfx.PlayGameOver();
-                if (_context.Sessions.Session.Score > System.Numerics.BigInteger.Zero &&
+                bool isNewRecord =
+                    _context.Sessions.Session.Score > System.Numerics.BigInteger.Zero &&
                     (_context.Sessions.Session.Score == _context.Sessions.Session.Records.GlobalScore ||
                      _context.Sessions.Session.Score == _context.Sessions.Session.Records.WeeklyScore ||
-                     _context.Sessions.Session.Score == _context.Sessions.Session.Records.DailyScore))
-                    gameplaySfx.PlayNewRecord();
+                     _context.Sessions.Session.Score == _context.Sessions.Session.Records.DailyScore);
+                if (isNewRecord)
+                {
+                    if (animateSequence)
+                    {
+                        float crownDelay = GameOverView.Phase1DesaturateDuration +
+                            GameOverView.Phase2CardFadeDuration +
+                            GameOverView.Phase3PillStaggerStep * 2.5f;
+                        _delayedRecordSfxRoutine = StartCoroutine(PlayDelayedNewRecordSfx(crownDelay));
+                    }
+                    else
+                    {
+                        gameplaySfx.PlayNewRecord();
+                    }
+                }
             }
+        }
+
+        private IEnumerator PlayDelayedNewRecordSfx(float delaySeconds)
+        {
+            float elapsed = 0f;
+            while (elapsed < delaySeconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            _delayedRecordSfxRoutine = null;
+            if (_state.IsGameOver && gameplaySfx != null)
+                gameplaySfx.PlayNewRecord();
+        }
+
+        private void CancelDelayedRecordSfx()
+        {
+            if (_delayedRecordSfxRoutine != null)
+            {
+                StopCoroutine(_delayedRecordSfxRoutine);
+                _delayedRecordSfxRoutine = null;
+            }
+        }
+
+        private void ResetLiveRecordTracking(Application.GameSession session)
+        {
+            _announcedLiveNewRecord = false;
+            if (session == null || session.Records == null)
+            {
+                _liveRecordBaseline = System.Numerics.BigInteger.Zero;
+                return;
+            }
+            _liveRecordBaseline = session.Records.GlobalScore;
+            if (_liveRecordBaseline > System.Numerics.BigInteger.Zero && session.Score >= _liveRecordBaseline)
+                _announcedLiveNewRecord = true;
+        }
+
+        private static float StepVolume(float current, float delta)
+        {
+            return Mathf.Round(Mathf.Clamp01(current + delta) * 10f) * 0.1f;
         }
 
         private void HandleLandingReached()
@@ -601,14 +675,26 @@ namespace NumberDrop.Presentation
             _displayedScore += wave.Score;
             hudView.AnimateScore(scoreBefore, _displayedScore, 0.12f);
             feedbackController.OnMergeWave(wave, boardView);
-            if (gameplaySfx != null) gameplaySfx.PlayMergeImpact(wave);
+            if (gameplaySfx != null)
+            {
+                gameplaySfx.PlayMergeImpact(wave);
+                if (!_announcedLiveNewRecord &&
+                    _liveRecordBaseline > System.Numerics.BigInteger.Zero &&
+                    _displayedScore > _liveRecordBaseline)
+                {
+                    _announcedLiveNewRecord = true;
+                    gameplaySfx.PlayNewRecord();
+                }
+            }
         }
 
         private void OnDestroy()
         {
+            CancelDelayedRecordSfx();
             if (startMenuView != null)
             {
                 startMenuView.DifficultySelected -= HandleMenuDifficultySelected;
+                startMenuView.DifficultyZoneTicked -= HandleMenuDifficultyZoneTicked;
             }
             if (animationCoordinator == null) return;
             animationCoordinator.LandingReached -= HandleLandingReached;
@@ -619,6 +705,11 @@ namespace NumberDrop.Presentation
         private void HandleMenuDifficultySelected(GameDifficulty difficulty)
         {
             SelectMenuDifficulty(difficulty);
+        }
+
+        private void HandleMenuDifficultyZoneTicked()
+        {
+            if (uiSfx != null) uiSfx.PlayPress();
         }
 
         private void PreviewDifficultyBoardOnMenu(GameDifficulty difficulty)
@@ -639,8 +730,10 @@ namespace NumberDrop.Presentation
 
         private void EnterGameplayFromMenu()
         {
+            CancelDelayedRecordSfx();
             HideAllOverlays();
             _state.ResetForSession(_context.Sessions.Session.IsGameOver);
+            ResetLiveRecordTracking(_context.Sessions.Session);
             boardView.Synchronize(_context.Sessions.Session.Board);
             RefreshStableViews();
             if (_state.IsGameOver) ShowGameOver();

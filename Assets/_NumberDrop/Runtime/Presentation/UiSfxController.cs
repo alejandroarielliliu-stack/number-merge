@@ -13,16 +13,16 @@ namespace NumberDrop.Presentation
             audioService = service;
         }
 
-        public void PlayPress() { Play(SfxCue.UiPress); }
-        public void PlayOpen() { Play(SfxCue.OverlayOpen); }
-        public void PlayClose() { Play(SfxCue.OverlayClose); }
-        public void PlayConfirm() { Play(SfxCue.Confirm); }
-        public void PlayCancel() { Play(SfxCue.Cancel); }
-        public void PlayOptionChanged() { Play(SfxCue.OptionChanged); }
+        public void PlayPress() { Play(SfxCue.UiPress, 1f, 0.72f, false); }
+        public void PlayOpen() { Play(SfxCue.OverlayOpen, 1f, 0.82f, true); }
+        public void PlayClose() { Play(SfxCue.OverlayClose, 1f, 0.78f, true); }
+        public void PlayConfirm() { Play(SfxCue.Confirm, 1f, 0.88f, true); }
+        public void PlayCancel() { Play(SfxCue.Cancel, 1f, 0.80f, true); }
+        public void PlayOptionChanged() { Play(SfxCue.OptionChanged, 1f, 0.80f, true); }
 
-        private void Play(SfxCue cue)
+        private void Play(SfxCue cue, float pitch = 1f, float volume = 1f, bool exactPitch = false)
         {
-            if (audioService != null) audioService.Play(cue);
+            if (audioService != null) audioService.Play(cue, pitch, volume, exactPitch);
         }
     }
 }

@@ -47,8 +47,10 @@ namespace NumberDrop.Presentation
         private bool _hasMascotBasePos;
         private float _bobTime;
         private float _snapPopTimer;
+        private GameDifficulty _lastTickedDifficulty = GameDifficulty.Normal;
 
         public event Action<GameDifficulty> DifficultySelected;
+        public event Action DifficultyZoneTicked;
         public GameDifficulty SelectedDifficulty { get { return _selectedDifficulty; } }
 
         public void ConfigureControls(
@@ -168,6 +170,7 @@ namespace NumberDrop.Presentation
         public void SetDifficultyImmediate(GameDifficulty difficulty)
         {
             _selectedDifficulty = difficulty;
+            _lastTickedDifficulty = difficulty;
             _targetT = DifficultyToNormalized(difficulty);
             _visualT = _targetT;
             _isDragging = false;
@@ -213,6 +216,13 @@ namespace NumberDrop.Presentation
             _visualT = Mathf.Clamp01(value);
             _targetT = _visualT;
             ApplyVisualState(_visualT);
+            GameDifficulty zone = NormalizedToDifficulty(_visualT);
+            if (_isDragging && zone != _lastTickedDifficulty)
+            {
+                _lastTickedDifficulty = zone;
+                Action ticked = DifficultyZoneTicked;
+                if (ticked != null) ticked();
+            }
         }
 
         private void SyncSliderHandle(float normalized)

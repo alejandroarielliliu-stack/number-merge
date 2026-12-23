@@ -31,9 +31,9 @@ MonoBehaviour:
     cancel: {fileID: 8300000, guid: 2cf17fb3d13dea241898edefab6e826b, type: 3}
     optionChanged: {fileID: 8300000, guid: e1d35b88e7e92af45950107054c6f6eb, type: 3}
   voicePoolSize: 8
-  minimumPitch: 0.88
-  maximumPitch: 1.16
-  subtlePitchVariation: 0.012
-  cascadePitchStep: 0.045
+  minimumPitch: 0.75
+  maximumPitch: 2.55
+  subtlePitchVariation: 0.01
+  cascadePitchStep: 0.12246
   defaultMusicVolume: 0.7
-  defaultEffectsVolume: 0.82
+  defaultEffectsVolume: 0.85

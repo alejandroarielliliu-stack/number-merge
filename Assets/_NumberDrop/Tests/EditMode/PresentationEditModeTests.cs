@@ -157,6 +157,166 @@ namespace NumberDrop.Tests.EditMode
         }
 
         [Test]
+        public void Audio_ComboPitchFollowsAscendingPentatonicScale()
+        {
+            float[] expected =
+            {
+                Mathf.Pow(2f, 0f / 12f),  // x1: C5
+                Mathf.Pow(2f, 2f / 12f),  // x2: D5
+                Mathf.Pow(2f, 4f / 12f),  // x3: E5
+                Mathf.Pow(2f, 7f / 12f),  // x4: G5
+                Mathf.Pow(2f, 9f / 12f),  // x5: A5
+                Mathf.Pow(2f, 12f / 12f), // x6: C6
+                Mathf.Pow(2f, 14f / 12f), // x7: D6
+                Mathf.Pow(2f, 16f / 12f)  // x8: E6
+            };
+
+            float previous = 0f;
+            for (int wave = 1; wave <= expected.Length; wave++)
+            {
+                float pitch = GameplaySfxController.GetComboPitch(wave);
+                Assert.That(pitch, Is.EqualTo(expected[wave - 1]).Within(0.0001f));
+                Assert.That(pitch, Is.GreaterThan(previous));
+                previous = pitch;
+            }
+            Assert.That(GameplaySfxController.GetComboPitch(12), Is.EqualTo(expected[expected.Length - 1]).Within(0.0001f));
+        }
+
+        [Test]
+        public void Audio_AudioConfigDefaultsSupportFullMusicalComboRange()
+        {
+            AudioConfig config = ScriptableObject.CreateInstance<AudioConfig>();
+            try
+            {
+                config.ApplyDefaults();
+                Assert.That(config.VoicePoolSize, Is.EqualTo(8));
+                Assert.That(config.MaximumPitch, Is.GreaterThanOrEqualTo(GameplaySfxController.GetComboPitch(8)));
+                Assert.That(config.MinimumPitch, Is.LessThanOrEqualTo(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
+        public void Audio_AudioServiceRespectsUserSettingsToggleVolumeAndExactPitch()
+        {
+            string root = Path.Combine(
+                Path.GetTempPath(),
+                "NumberDropAudioServiceTests",
+                Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            GameObject go = new GameObject("AudioServiceTestFixture");
+            AudioConfig config = ScriptableObject.CreateInstance<AudioConfig>();
+            AudioClip clip = AudioClip.Create("ToneC5", 4410, 1, 44100, false);
+            try
+            {
+                config.ApplyDefaults();
+                foreach (SfxCue cue in Enum.GetValues(typeof(SfxCue)))
+                    config.SetClip(cue, clip);
+
+                AudioSource[] voices = new AudioSource[4];
+                for (int i = 0; i < voices.Length; i++)
+                    voices[i] = go.AddComponent<AudioSource>();
+
+                UnityJsonSerializer serializer = new UnityJsonSerializer();
+                JsonSaveStorage storage = new JsonSaveStorage(root, new AtomicFileWriter());
+                Action<string> noLog = delegate { };
+                SettingsRepository repo = new SettingsRepository(
+                    storage,
+                    serializer,
+                    new CorruptSaveHandler(storage, noLog),
+                    new SystemUtcClock(),
+                    noLog);
+                UserSettingsService settingsService = new UserSettingsService(repo);
+                settingsService.Load();
+                AudioService service = go.AddComponent<AudioService>();
+                service.Configure(config, voices, settingsService);
+
+                // Exact pitch plays musical combo note with zero random detuning
+                float targetG5 = GameplaySfxController.GetComboPitch(4);
+                Assert.That(service.Play(SfxCue.Cascade, targetG5, 0.9f, true), Is.True);
+                Assert.That(service.LastPitch, Is.EqualTo(targetG5).Within(0.0001f));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(1));
+
+                // Disabling EffectsEnabled blocks playback cleanly
+                settingsService.Update(s => s.EffectsEnabled = false);
+                Assert.That(service.Play(SfxCue.UiPress), Is.False);
+                Assert.That(service.PlayRequestCount, Is.EqualTo(1));
+
+                // Re-enabling with zero volume also blocks playback
+                settingsService.Update(s => { s.EffectsEnabled = true; s.EffectsVolume = 0f; });
+                Assert.That(service.Play(SfxCue.Merge), Is.False);
+                Assert.That(service.PlayRequestCount, Is.EqualTo(1));
+
+                // Restoring volume resumes playback
+                settingsService.Update(s => s.EffectsVolume = 0.8f);
+                Assert.That(service.Play(SfxCue.Merge, 1f, 0.5f, true), Is.True);
+                Assert.That(service.LastVolume, Is.EqualTo(0.4f).Within(0.001f));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(2));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(clip);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
+        public void Audio_GameplaySfxEscalatesComboNotesAndAddsHighComboLayers()
+        {
+            GameObject go = new GameObject("GameplaySfxTestFixture");
+            AudioConfig config = ScriptableObject.CreateInstance<AudioConfig>();
+            AudioClip clip = AudioClip.Create("ToneC5", 4410, 1, 44100, false);
+            try
+            {
+                config.ApplyDefaults();
+                foreach (SfxCue cue in Enum.GetValues(typeof(SfxCue)))
+                    config.SetClip(cue, clip);
+
+                AudioSource[] voices = new AudioSource[8];
+                for (int i = 0; i < voices.Length; i++)
+                    voices[i] = go.AddComponent<AudioSource>();
+
+                AudioService service = go.AddComponent<AudioService>();
+                service.Configure(config, voices, null);
+                GameplaySfxController sfx = go.AddComponent<GameplaySfxController>();
+                sfx.Configure(service, config);
+
+                // Wave 1 (simple 2-tile merge): plays Merge at C5 (1.0)
+                sfx.PlayMergeImpact(new MergeWave(1, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero));
+                Assert.That(service.LastCue, Is.EqualTo(SfxCue.Merge));
+                Assert.That(service.LastPitch, Is.EqualTo(1f).Within(0.0001f));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(1));
+
+                // Wave 2: plays Cascade at D5
+                sfx.PlayMergeImpact(new MergeWave(2, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero));
+                Assert.That(service.LastCue, Is.EqualTo(SfxCue.Cascade));
+                Assert.That(service.LastPitch, Is.EqualTo(GameplaySfxController.GetComboPitch(2)).Within(0.0001f));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(2));
+
+                // Wave 4: plays Cascade at G5 + MergeBig bloom (+2 plays)
+                sfx.PlayMergeImpact(new MergeWave(4, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero));
+                Assert.That(service.LastCue, Is.EqualTo(SfxCue.MergeBig));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(4));
+
+                // Wave 5: plays Cascade at A5 + MergeBig bloom + NewRecord sparkle (+3 plays)
+                sfx.PlayMergeImpact(new MergeWave(5, new TileMerge[0], new TileMovement[0], new long[0], BigInteger.Zero));
+                Assert.That(service.LastCue, Is.EqualTo(SfxCue.NewRecord));
+                Assert.That(service.PlayRequestCount, Is.EqualTo(7));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(clip);
+            }
+        }
+
+        [Test]
         public void PresentationState_ResetClearsTransientOverlays()
         {
             PresentationState state = new PresentationState();

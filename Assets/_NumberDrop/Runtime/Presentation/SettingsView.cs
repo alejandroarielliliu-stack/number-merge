@@ -10,12 +10,21 @@ namespace NumberDrop.Presentation
         [SerializeField] private TMP_Text frameRateLabel;
         [SerializeField] private TMP_Text difficultyLabel;
         [SerializeField] private TMP_Text statusLabel;
+        [SerializeField] private TMP_Text effectsLabel;
+        [SerializeField] private TMP_Text musicLabel;
 
-        public void ConfigureLabels(TMP_Text fps, TMP_Text difficulty, TMP_Text status = null)
+        public void ConfigureLabels(
+            TMP_Text fps,
+            TMP_Text difficulty,
+            TMP_Text status = null,
+            TMP_Text effects = null,
+            TMP_Text music = null)
         {
             frameRateLabel = fps;
             difficultyLabel = difficulty;
             statusLabel = status;
+            effectsLabel = effects;
+            musicLabel = music;
         }
 
         public void SetFrameRate(int value)
@@ -32,11 +41,19 @@ namespace NumberDrop.Presentation
 
         public void SetStatus(UserSettings settings)
         {
-            if (statusLabel == null || settings == null) return;
+            if (settings == null) return;
+            if (effectsLabel != null)
+                effectsLabel.text = "EFECTOS: " + OnOff(settings.EffectsEnabled);
+            if (musicLabel != null)
+                musicLabel.text = "MÚSICA: " + OnOff(settings.MusicEnabled);
+            if (statusLabel == null) return;
+            string audioLine = musicLabel != null
+                ? "MÚSICA " + OnOff(settings.MusicEnabled) + " " + Mathf.RoundToInt(settings.MusicVolume * 100f) + "%  " +
+                  "EFECTOS " + OnOff(settings.EffectsEnabled) + " " + Mathf.RoundToInt(settings.EffectsVolume * 100f) + "%"
+                : "EFECTOS " + OnOff(settings.EffectsEnabled) + " " + Mathf.RoundToInt(settings.EffectsVolume * 100f) + "%";
             statusLabel.text =
                 "VIBRACIÓN " + OnOff(settings.Feedback.ScreenShake) + "  HÁPTICA " + OnOff(settings.Feedback.Haptics) + "\n" +
-                "MÚSICA " + OnOff(settings.MusicEnabled) + " " + Mathf.RoundToInt(settings.MusicVolume * 100f) + "%  " +
-                "EFECTOS " + OnOff(settings.EffectsEnabled) + " " + Mathf.RoundToInt(settings.EffectsVolume * 100f) + "%";
+                audioLine;
         }
 
         private static string OnOff(bool value) { return value ? "SÍ" : "NO"; }

@@ -20,6 +20,7 @@ namespace NumberDrop.Presentation
         public int VoiceCount { get { return voices == null ? 0 : voices.Length; } }
         public SfxCue LastCue { get; private set; }
         public float LastPitch { get; private set; } = 1f;
+        public float LastVolume { get; private set; }
         public int PlayRequestCount { get; private set; }
         public bool IsConfigured { get { return config != null && VoiceCount > 0; } }
 
@@ -45,22 +46,25 @@ namespace NumberDrop.Presentation
             ApplyCurrentVolume();
         }
 
-        public bool Play(SfxCue cue, float pitch = 1f, float volumeScale = 1f)
+        public bool Play(SfxCue cue, float pitch = 1f, float volumeScale = 1f, bool exactPitch = false)
         {
             using (PlayMarker.Auto())
             {
                 if (config == null || config.Clips == null || voices == null || voices.Length == 0)
                     return false;
                 UserSettings settings = _settings == null ? null : _settings.Current;
-                if (settings != null && (!settings.EffectsEnabled || settings.EffectsVolume <= 0f))
+                if (settings != null && (!settings.EffectsEnabled || settings.EffectsVolume <= 0.0001f))
+                    return false;
+                if (volumeScale <= 0.0001f)
                     return false;
                 AudioClip clip = config.Clips.Get(cue);
                 if (clip == null) return false;
 
                 AudioSource voice = GetVoice();
                 if (voice == null) return false;
-                float variation = ((_variationCursor++ % 5) - 2) *
-                    config.SubtlePitchVariation * 0.5f;
+                float variation = exactPitch
+                    ? 0f
+                    : ((_variationCursor++ % 5) - 2) * config.SubtlePitchVariation * 0.5f;
                 float finalPitch = Mathf.Clamp(
                     pitch + variation,
                     config.MinimumPitch,
@@ -68,12 +72,14 @@ namespace NumberDrop.Presentation
                 float settingsVolume = settings == null
                     ? config.DefaultEffectsVolume
                     : settings.EffectsVolume;
+                float finalVolume = Mathf.Clamp01(settingsVolume * volumeScale);
                 voice.clip = clip;
                 voice.pitch = finalPitch;
-                voice.volume = Mathf.Clamp01(settingsVolume * volumeScale);
+                voice.volume = finalVolume;
                 voice.Play();
                 LastCue = cue;
                 LastPitch = finalPitch;
+                LastVolume = finalVolume;
                 PlayRequestCount++;
                 return true;
             }

@@ -9,12 +9,12 @@ namespace NumberDrop.Config
         [SerializeField] private AudioClip musicLoop;
         [SerializeField] private AudioClipCatalog clips = new AudioClipCatalog();
         [Range(4, 16), SerializeField] private int voicePoolSize = 8;
-        [Range(0.5f, 1.5f), SerializeField] private float minimumPitch = 0.88f;
-        [Range(0.5f, 1.5f), SerializeField] private float maximumPitch = 1.16f;
-        [Range(0f, 0.08f), SerializeField] private float subtlePitchVariation = 0.012f;
-        [Range(0f, 0.15f), SerializeField] private float cascadePitchStep = 0.045f;
+        [Range(0.5f, 1.5f), SerializeField] private float minimumPitch = 0.75f;
+        [Range(0.5f, 2.6f), SerializeField] private float maximumPitch = 2.55f;
+        [Range(0f, 0.08f), SerializeField] private float subtlePitchVariation = 0.01f;
+        [Range(0f, 0.25f), SerializeField] private float cascadePitchStep = 0.12246f;
         [Range(0f, 1f), SerializeField] private float defaultMusicVolume = 0.7f;
-        [Range(0f, 1f), SerializeField] private float defaultEffectsVolume = 0.82f;
+        [Range(0f, 1f), SerializeField] private float defaultEffectsVolume = 0.85f;
 
         public AudioClip MusicLoop { get { return musicLoop; } }
         public AudioClipCatalog Clips { get { return clips; } }
@@ -30,12 +30,12 @@ namespace NumberDrop.Config
         {
             if (clips == null) clips = new AudioClipCatalog();
             voicePoolSize = 8;
-            minimumPitch = 0.88f;
-            maximumPitch = 1.16f;
-            subtlePitchVariation = 0.012f;
-            cascadePitchStep = 0.045f;
+            minimumPitch = 0.75f;
+            maximumPitch = 2.55f;
+            subtlePitchVariation = 0.01f;
+            cascadePitchStep = 0.12246f;
             defaultMusicVolume = 0.7f;
-            defaultEffectsVolume = 0.82f;
+            defaultEffectsVolume = 0.85f;
         }
 
         public void SetClip(SfxCue cue, AudioClip clip)
